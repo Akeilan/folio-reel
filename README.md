@@ -6,6 +6,19 @@ titles and music, and make a file. Part of Folio Studio.
 It is the newest app in the suite and the least finished. What is here works; Backlog 4 lists
 what a video editor still needs.
 
+## What's new in 0.16.0
+
+The known limits left after Backlog 9:
+
+- **Export quality**: films are encoded for their quality, not held to 2 Mbit/s (WebM to
+  256 kbit/s) whatever their size. A 4K export needs about 1.7 GB, down from 3.1.
+- **Remove spill** in the chroma key takes the screen's green or blue off hair and clothes.
+- **Phone films shot upright**: a crop works on the sides you see, in the preview and the export.
+- **Speed on 22.04**: while a long clip's new speed renders, the preview plays a quick small copy
+  instead of freezing partway.
+- **Ripple Delete** says how much of a gap stays open when closing it would put clips on top of
+  each other. Cuts inside a sped-up clip are clean.
+
 ## What's new in 0.15.0
 
 Backlog 9: a full test of 0.14.0 with ordinary phone-style footage found 37 things, and all are

@@ -51,7 +51,7 @@ def clip_defaults():
             "crop": {"l": 0.0, "r": 0.0, "t": 0.0, "b": 0.0}, "zoom": 1.0, "panzoom": None,
             "transition": None, "music_bed": False, "keyframes": [], "muted": False,
             "chroma": False, "chroma_color": "green", "chroma_tolerance": 20.0,
-            "chroma_softness": 2.0, "chroma_edges": 100,
+            "chroma_softness": 2.0, "chroma_edges": 100, "chroma_spill": 0.0,
             "steady": False, "steady_amount": 5, "lens": 0.0,
             "sound_elsewhere": False}       # its own sound is a clip on a sound track (R5-05)
 
@@ -977,11 +977,15 @@ class Project:
             groups = {}
             for track, start, length, at in gone:
                 groups.setdefault((round(start, 4), round(length, 4)), []).append((track, at))
+            self.ripple_short = 0.0
             for (start, length), where in sorted(groups.items(), key=lambda kv: -kv[0][0]):
                 tracks = sorted({t for t, _a in where})
                 at = min(a for _t, a in where)
-                # the gap closes as far as the tracks carried along have room for
-                self._ripple(tracks, -min(length, self._room(tracks, at)), at)
+                # the gap closes as far as the tracks carried along have room for; what can't close
+                # is said, not left silently (R9-05)
+                room = self._room(tracks, at)
+                self._ripple(tracks, -min(length, room), at)
+                self.ripple_short = max(self.ripple_short, length - min(length, room))
         for t in ("video", "titles"):
             self._settle(t)
         self._changed()

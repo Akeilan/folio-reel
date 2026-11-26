@@ -699,7 +699,8 @@ def fix_path(uri, settings):
         stamp = "%d-%d" % (st.st_size, int(st.st_mtime))
     except OSError:
         stamp = "0-0"
-    key = hashlib.sha1(("%s|%s|%d|%d|%.3f|%.6f|%s"
+    # "alac": the copy's sound is lossless (R9-11), so copies made with AAC before are made again
+    key = hashlib.sha1(("%s|%s|%d|%d|%.3f|%.6f|%s|alac"
                         % (uri, stamp, 1 if steady else 0, amount, lens, speed, part)).encode()).hexdigest()[:16]
     return os.path.join(fix_dir(), "%s.mp4" % key)
 
@@ -770,10 +771,31 @@ def _ffmpeg_run(args, duration, on_progress, stop, timeout, base=0.0, span=1.0):
         return False
 
 
-def make_fix(info, settings, on_progress=None, stop=None, timeout=3600):
+def retime_in_preview():
+    """Whether GES plays a clip's new speed itself. The GES of Ubuntu 22.04 (1.20) runs the
+    picture at the new speed but stops reading the film at the clip's own length, so a 2× clip
+    freezes halfway (R9-09); 1.22 and later get it right."""
+    v = GES.version()
+    return (v[0], v[1]) >= (1, 22)
+
+
+def draft_path(uri, settings):
+    """The quick, small copy at the new speed that the preview plays while the real one is made."""
+    return fix_path(uri, settings)[:-4] + "-draft.mp4"
+
+
+def draft_scale(info):
+    w, h = float(info.get("width") or 0), float(info.get("height") or 0)
+    return min(1.0, PROXY_WIDTH / max(w, h)) if w > 0 and h > 0 else 1.0
+
+
+def make_fix(info, settings, on_progress=None, stop=None, timeout=3600, draft=False):
     """The corrected copy of this media: steadied, straightened, run at its new speed, or any mix
     of the three. Returns its path, or None if there is nothing to render, ffmpeg isn’t there or
-    the copy couldn’t be made. An existing copy is used as it is."""
+    the copy couldn’t be made. An existing copy is used as it is.
+
+    draft=True makes the preview's stand-in instead (R9-09): small, quickly encoded, and not
+    steadied, which is the slow part. Exports never use it."""
     if settings is None or info.get("is_image"):
         return None
     exe = ffmpeg_path()
@@ -784,7 +806,9 @@ def make_fix(info, settings, on_progress=None, stop=None, timeout=3600):
     sound = part != "v" and bool(info.get("has_audio"))
     if not picture and not sound:
         return None
-    out = fix_path(info["uri"], settings)
+    out = draft_path(info["uri"], settings) if draft else fix_path(info["uri"], settings)
+    if draft:
+        steady = False
     if os.path.exists(out) and os.path.getsize(out) > 0:
         if on_progress is not None:
             on_progress(1.0)
@@ -814,6 +838,8 @@ def make_fix(info, settings, on_progress=None, stop=None, timeout=3600):
             v.append(lens_filter(lens))
         if retimed:
             v.append(vmove)
+        if draft and draft_scale(info) < 1.0:
+            v.append("scale=trunc(iw*%f/2)*2:trunc(ih*%f/2)*2" % (draft_scale(info), draft_scale(info)))
         v.append("format=yuv420p")
         chains.append("[0:v]%s[v]" % ",".join(v))
         maps += ["-map", "[v]"]
@@ -829,9 +855,11 @@ def make_fix(info, settings, on_progress=None, stop=None, timeout=3600):
         maps.append("-an")
     args += ["-filter_complex", ";".join(chains)] + maps
     if picture:
-        args += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20"]
+        args += ["-c:v", "libx264", "-preset", "ultrafast" if draft else "veryfast", "-crf", "30" if draft else "20"]
     if sound:
-        args += ["-c:a", "aac", "-b:a", "192k"]
+        # lossless sound (ALAC), so a cut inside a sped-up clip lands on the sample rather than on an
+        # AAC frame that comes back with its first milliseconds missing (R9-11)
+        args += ["-c:a", "alac"]
     args += ["-movflags", "+faststart", "-f", "mp4", part_file]
     if ok:
         ok = _ffmpeg_run(args, dur, on_progress, stop, timeout, look_share, 1.0 - look_share)
@@ -853,6 +881,15 @@ def fixed_copy(uri, c):
     if want is None:
         return None
     p = fix_path(uri, want)
+    return p if os.path.exists(p) and os.path.getsize(p) > 0 else None
+
+
+def draft_copy(uri, c):
+    """The preview's quick copy of this clip at its new speed, if one has been made (R9-09)."""
+    want = fix_settings(c)
+    if want is None:
+        return None
+    p = draft_path(uri, want)
     return p if os.path.exists(p) and os.path.getsize(p) > 0 else None
 
 
@@ -980,6 +1017,16 @@ def crop_of(c):
     return tuple(v)
 
 
+def shown_size(media):
+    """(w, h) of the picture as it is shown: at the width its pixels are meant to be shown, and
+    turned the way its camera says. A crop is of this picture (its sides are the sides you see)."""
+    mw, mh = float(media.get("width") or 0), float(media.get("height") or 0)
+    mw *= float(media.get("par") or 1.0)
+    if media.get("turn") in (90, 270):
+        return (mh, mw)
+    return (mw, mh)
+
+
 def fitted(media, c, width, height):
     """(w, h) of the clip's picture fitted whole into the frame, keeping its own shape: what is
     left after the crop, at the width its pixels are meant to be shown (R9-17, R9-20). None when
@@ -988,10 +1035,9 @@ def fitted(media, c, width, height):
     if mw <= 0 or mh <= 0:
         return None
     l, r, t, b = crop_of(c)
-    dw = mw * (1.0 - l - r) * float(media.get("par") or 1.0)
-    dh = mh * (1.0 - t - b)
-    if media.get("turn") in (90, 270):
-        dw, dh = dh, dw
+    sw, sh = shown_size(media)
+    dw = sw * (1.0 - l - r)
+    dh = sh * (1.0 - t - b)
     k = min(width / dw, height / dh)
     return (dw * k, dh * k)
 
@@ -1001,7 +1047,8 @@ def _place(project, c, vs, width, height, media=None):
     z = max(1.0, float(c.get("zoom", 1.0)))
     pz = c.get("panzoom")
     fit = fitted(media, c, width, height) if c["kind"] == "media" else None
-    shaped = fit is not None and (any(crop_of(c)) or abs(float(media.get("par") or 1.0) - 1.0) > 1e-3)
+    shaped = fit is not None and (any(crop_of(c)) or abs(float(media.get("par") or 1.0) - 1.0) > 1e-3
+                                  or (media.get("upright") is False and media.get("turn") in (90, 270)))
     if z == 1.0 and not pz and not shaped:
         return
     # the box the picture is drawn in is the picture's own shape: handed the frame's shape, a photo
@@ -1044,8 +1091,18 @@ def chroma_effect(c):
     soft = float(c.get("chroma_softness", 2.0))
     edge = int(c.get("chroma_edges", 100))
     # custom with the exact colour: green and blue are the same element's own presets
-    return ("alpha method=custom target-r=%d target-g=%d target-b=%d angle=%g noise-level=%g "
-            "black-sensitivity=%d white-sensitivity=%d" % (r, g, b, tol, soft, edge, edge))
+    key = ("alpha method=custom target-r=%d target-g=%d target-b=%d angle=%g noise-level=%g "
+           "black-sensitivity=%d white-sensitivity=%d" % (r, g, b, tol, soft, edge, edge))
+    try:
+        spill = max(0.0, min(1.0, float(c.get("chroma_spill", 0.0) or 0.0)))
+    except (TypeError, ValueError):
+        spill = 0.0
+    if spill > 0.0:
+        from . import despill
+        if despill.available():
+            # after the key, so the screen is keyed on its own colour first (R4-02)
+            key += " ! " + despill.description(max(range(3), key=lambda i: (r, g, b)[i]), spill)
+    return key
 
 
 def speed_filter(sp):
@@ -1092,15 +1149,20 @@ def _effects(project, c, clip, media):
             col.get("brightness", 0.0), col.get("contrast", 1.0), col.get("saturation", 1.0), col.get("hue", 0.0))))
     l, r, t, b = crop_of(c)
     if media and (l or r or t or b) and (media.get("width") or 0) > 0:
+        # the crop works on the picture after it has been turned upright: on a phone film shot
+        # upright its sides are the sides you see, and its pixels are counted that way round
         mw, mh = media["width"], media["height"]
+        if media.get("turn") in (90, 270):
+            mw, mh = mh, mw
         clip.add(GES.Effect.new("videocrop left=%d right=%d top=%d bottom=%d" % (
             int(l * mw), int(r * mw), int(t * mh), int(b * mh))))
 
 
-def build(project, tl, width=None, height=None, proxies=False):
+def build(project, tl, width=None, height=None, proxies=False, preview=False):
     """Put the project's tracks on the timeline (replacing what was there). Returns {clip id: GES
     clip}. proxies=True uses the small copies where they have been made (R4-04): the preview asks
-    for that, an export never does."""
+    for that, an export never does. preview=True also plays the quick copy of a new speed that is
+    still being rendered (R9-09)."""
     init()
     width = width or project.width
     height = height or project.height
@@ -1148,7 +1210,7 @@ def build(project, tl, width=None, height=None, proxies=False):
         for c in clips:
             layer = layers[name][slot[c["id"]]]
             try:
-                g = _add(project, layer, name, c, width, height, extra[c["id"]], proxies)
+                g = _add(project, layer, name, c, width, height, extra[c["id"]], proxies, preview)
             except GLib.Error:
                 g = None
                 build.bad.append(c.get("name") or "a clip")
@@ -1172,7 +1234,7 @@ def build(project, tl, width=None, height=None, proxies=False):
     return made
 
 
-def _add(project, layer, track, c, width, height, ex, proxies=False):
+def _add(project, layer, track, c, width, height, ex, proxies=False, preview=False):
     if c["kind"] == "media":
         media = project.media_by_uri(c["media"])
         if media is None or not os.path.exists(model.uri_to_path(c["media"]) or ""):
@@ -1180,6 +1242,11 @@ def _add(project, layer, track, c, width, height, ex, proxies=False):
         uri = c["media"]
         want = fix_settings(c)
         fixed = fixed_copy(uri, c)
+        if fixed is None and preview and not media.get("is_image"):
+            fixed = draft_copy(uri, c)
+            if fixed is not None:
+                k = draft_scale(media)
+                media = dict(media, width=int(media.get("width") or 0) * k, height=int(media.get("height") or 0) * k)
         late = float(media.get("offset") or 0.0)        # an MPEG file's clock starts past zero (R9-18)
         if media.get("is_image"):
             still = still_copy(uri)
@@ -1202,7 +1269,7 @@ def _add(project, layer, track, c, width, height, ex, proxies=False):
             if os.path.exists(pp):
                 uri = GLib.filename_to_uri(pp, None)
                 pw, ph = proxy_size(media)
-                media = dict(media, width=pw, height=ph)
+                media = dict(media, width=pw, height=ph, upright=False)
         a = asset(uri)
         if track in ("audio", "music"):
             types = GES.TrackType.AUDIO
@@ -1242,6 +1309,11 @@ def _add(project, layer, track, c, width, height, ex, proxies=False):
             clip.set_duration(ns(c["duration"]))
         if track in ("video", "titles"):
             _effects(project, c, clip, media)
+            if media.get("upright") is False and media.get("turn") in (90, 270):
+                # the small copy is stored the way the camera held it and doesn't say which way is
+                # up, so the preview of a phone film shot upright turns it here. The effect added
+                # last works on the picture first, so the crop is of the upright picture.
+                clip.add(GES.Effect.new("videoflip method=%s" % ("clockwise" if media["turn"] == 90 else "counterclockwise")))
         inp = 0 if media.get("is_image") else ns(inpoint)
         for vs in _children(clip, GES.VideoSource):
             ap = alpha_points(c, ex["alpha_in"], ex["alpha_out"])
@@ -1438,7 +1510,7 @@ class Preview:
             self.pause()
         self.pipeline.set_state(Gst.State.READY)
         self.pipeline.get_state(5 * SECOND)
-        build(self.project, self.timeline, proxies=self.proxies)
+        build(self.project, self.timeline, proxies=self.proxies, preview=True)
         self.bad = list(build.bad)
         self.timeline.commit()
         self.pipeline.set_state(Gst.State.PAUSED)
@@ -1657,6 +1729,7 @@ class Exporter:
                                   "would replace its own footage." % m["name"])
         w, h = export_size(project, preset)
         self.size = (w, h)
+        self.fps = project.fps
         snap = model.Project(copy.deepcopy(project.data))
         self.timeline = make_timeline(w, h, project.fps)
         build(snap, self.timeline, w, h)
@@ -1669,10 +1742,11 @@ class Exporter:
         self.tmp = os.path.join(os.path.dirname(os.path.abspath(path)), ".%s.part" % os.path.basename(path))
         if os.path.exists(self.tmp):
             os.remove(self.tmp)
+        # watched before the encoder is made, or the settings below never reach it
+        self.pipeline.connect("deep-element-added", self._element_added)
         if not self.pipeline.set_render_settings(model.path_to_uri(self.tmp), prof):
             raise model.EditError("This computer can't make %s files." % FORMATS.get(fmt, fmt))
         self.pipeline.set_mode(GES.PipelineFlags.RENDER)
-        self.pipeline.connect("deep-element-added", self._element_added)
         bus = self.pipeline.get_bus()
         bus.add_signal_watch()
         self._bus_id = bus.connect("message", self._message)
@@ -1681,19 +1755,37 @@ class Exporter:
         self.error = None
         self.fraction = 0.0
 
-    @staticmethod
-    def _element_added(_bin, _sub, el):
-        # a quicker H.264 preset: rendering a long film shouldn't take all afternoon
+    def _element_added(self, _bin, _sub, el):
         f = el.get_factory()
         name = f.get_name() if f is not None else ""
+        # the most a second of film may take: roughly 0.4 bits a pixel, which quality never reaches
+        # except on noise, so it is a ceiling rather than a target
+        w, h = self.size
+        cap = int(w * h * max(1, int(self.fps)) * 0.4)
         if name == "x264enc":
-            Gst.util_set_object_arg(el, "speed-preset", "faster")
+            # quality, not a bitrate: left to itself the encoder held every film to 2 Mbit/s
+            # whatever its size, which is blocky at 1080p and worse at 4K. A quicker preset too:
+            # rendering a long film shouldn't take all afternoon. Its look-ahead is 10 frames (the
+            # "veryfast" preset's), not the 40 GStreamer asks for: at 4K that saved half a gigabyte (R9-10).
+            # In quality mode GStreamer keeps "bitrate" as the ceiling, so that is raised as well.
+            for prop, val in (("speed-preset", "faster"), ("pass", "qual"), ("quantizer", "20"), ("rc-lookahead", "10"),
+                              ("bitrate", str(min(2048000, cap // 1000)))):
+                Gst.util_set_object_arg(el, prop, val)
         elif name in ("vp9enc", "vp8enc"):
             # set here rather than through the profile: GStreamer 1.20 can't read those settings
-            # from a profile, and VP9 at its defaults takes all afternoon (R9-08)
-            for prop, val in (("deadline", "1"), ("cpu-used", "8" if name == "vp9enc" else "4"), ("row-mt", "true")):
+            # from a profile, and VP9 at its defaults takes all afternoon (R9-08). Quality rather
+            # than its default 256 kbit/s, as for H.264.
+            for prop, val in (("deadline", "1"), ("cpu-used", "8" if name == "vp9enc" else "4"), ("row-mt", "true"),
+                              ("end-usage", "cq"), ("cq-level", "30" if name == "vp9enc" else "12"),
+                              ("target-bitrate", str(cap)), ("min-quantizer", "0"), ("max-quantizer", "63")):
                 if el.find_property(prop) is not None:
                     Gst.util_set_object_arg(el, prop, val)
+        elif name == "opusenc":
+            el.set_property("bitrate", 128000)
+        elif name == "queue" and el.get_property("max-size-buffers") == 0 and el.get_property("max-size-bytes") == 0:
+            # the encoder's own queue holds three seconds of raw picture: at 4K that is over a
+            # gigabyte (R9-10). A dozen frames keep it busy just as well.
+            el.set_property("max-size-buffers", 12)
 
     def start(self):
         if self.duration <= 0:

@@ -306,6 +306,16 @@ class ClipSettings(Gtk.Box):
             self._row(box, "Keep edges", self._scale("chroma_edges", 0, 128, 1, c.get("chroma_edges", 100),
                                                      lambda v: "%.0f" % v,
                                                      lambda v: self._set("Chroma Edges", chroma_edges=int(v))))
+            spill = self._scale("chroma_spill", 0, 100, 1, float(c.get("chroma_spill", 0.0)) * 100, lambda v: "%.0f%%" % v,
+                                lambda v: self._set("Chroma Spill", chroma_spill=round(v / 100.0, 2)))
+            from . import despill
+            if not despill.available():
+                spill.set_sensitive(False)
+                spill.set_tooltip_text("Needs GStreamer's Python bindings and numpy "
+                                       "(sudo apt install python3-gst-1.0 python3-numpy)")
+            else:
+                spill.set_tooltip_text("Takes the screen's colour off the edges of hair and clothes")
+            self._row(box, "Remove spill", spill)
             cr = c.get("crop") or {}
             for k, lab in (("l", "Crop left %"), ("r", "Crop right %"), ("t", "Crop top %"), ("b", "Crop bottom %")):
                 self._row(box, lab, self._spin("crop_" + k, 0, 45, 1, cr.get(k, 0) * 100,
@@ -406,6 +416,9 @@ class ClipSettings(Gtk.Box):
                 w = self.controls.get(k)
                 if w is not None and abs(w.get_value() - float(c.get(k, d))) > 1e-6:
                     w.set_value(float(c.get(k, d)))
+            w = self.controls.get("chroma_spill")
+            if w is not None and abs(w.get_value() - float(c.get("chroma_spill", 0.0)) * 100) > 0.5:
+                w.set_value(float(c.get("chroma_spill", 0.0)) * 100)
             w = self.controls.get("steady")
             if w is not None:
                 w.set_active(c.get("steady", False))

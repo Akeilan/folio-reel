@@ -1325,6 +1325,13 @@ class ReelWindow(Gtk.ApplicationWindow):
         if sel:
             self.edit(lambda p: p.delete([c["id"] for c in sel], ripple=ripple))
             self.timeline.select([])
+            short = getattr(self.project, "ripple_short", 0.0) if ripple else 0.0
+            if short > 0.01:
+                # a clip a grouped partner would land on stays where it is (R9-05)
+                self.notice("%.1f s of the gap stays open: closing it all would put a clip on another "
+                            "track on top of one that stays. Move that clip, or delete with the "
+                            "picture and its sound together." % short)
+                self.project.ripple_short = 0.0
 
     def cmd_ripple_delete(self):
         self.cmd_delete(ripple=True)
@@ -1882,8 +1889,9 @@ class ReelWindow(Gtk.ApplicationWindow):
         if long:
             # long footage renders in the background; an export waits for it (R9-09)
             self._render_later(long)
-            self.notice("“%s” is long: its new speed is being rendered in the background, and the "
-                        "preview is rough until that is done." % long[0]["name"], seconds=15)
+            self.notice("“%s” is long: its new speed is being rendered in the background. Until it "
+                        "is done the preview %s." % (long[0]["name"], "is rough" if engine.retime_in_preview()
+                                                     else "plays a quick small copy once that is ready"), seconds=15)
         else:
             self.notice("Speed %g×." % float(x))
         return 1
@@ -1902,6 +1910,16 @@ class ReelWindow(Gtk.ApplicationWindow):
             return 0
 
         def work():
+            if not engine.retime_in_preview():
+                # first a quick small copy, so the preview runs the clip at its new speed within
+                # moments instead of freezing partway until the real copy is done (R9-09)
+                for m, st in jobs:
+                    if abs(st[3] - 1.0) > 1e-9:
+                        try:
+                            if engine.make_fix(m, st, draft=True):
+                                GLib.idle_add(self._reshow_idle)
+                        except Exception:       # noqa: BLE001
+                            pass
             for m, st in jobs:
                 try:
                     got = engine.make_fix(m, st)
@@ -1911,6 +1929,10 @@ class ReelWindow(Gtk.ApplicationWindow):
         import threading
         threading.Thread(target=work, daemon=True).start()
         return len(jobs)
+
+    def _reshow_idle(self):
+        self._reshow()
+        return False
 
     def _render_later_done(self, key, name, ok):
         self._copying.discard(key)

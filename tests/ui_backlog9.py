@@ -62,6 +62,14 @@ try:
     check(all(k in cs for k in ("speed", "brightness", "zoom", "crop_l", "chroma")),
           "R9-07: Clip Settings shows the picture's settings for it", sorted(cs)[:12])
     check("snd_volume" in cs and "snd_muted" in cs, "R9-07: with its sound's volume and mute")
+    check("chroma_spill" in cs and cs["chroma_spill"].get_sensitive(), "R4-02: the chroma key has Remove spill")
+    cs["chroma_spill"].set_value(60)
+    pump(0.2)
+    check(abs(clips("video")[0].get("chroma_spill", 0) - 0.6) < 1e-6, "R4-02: and it sets the clip's spill removal",
+          clips("video")[0].get("chroma_spill"))
+    win.run("undo")
+    pump(0.2)
+    cs = win.clipset.controls
     cs["snd_volume"].set_value(50)
     pump(0.2)
     check(abs(clips("audio")[0]["volume"] - 0.5) < 1e-6 and clips("video")[0]["volume"] == 1.0,
@@ -96,6 +104,31 @@ try:
     win.run("undo")
     settle()
     check(line() == "v: 0.00-8.00 8.00-16.00 16.00-24.00 | a: 0.00-8.00 8.00-16.00 16.00-24.00", "R9-29: one Undo puts it back", line())
+
+    # ---------------------------------------------------------------- R9-09: a long clip's speed renders in the background
+    keep_auto = engine.RETIME_AUTO
+    engine.RETIME_AUTO = 1.0            # the test film counts as long
+    try:
+        x, y = clip_xy(clips("video")[0])
+        tl_click(x, y)
+        pump(0.2)
+        said = []
+        keep_notice = win.notice
+        win.notice = lambda text, *a, **k: (said.append(text), keep_notice(text, *a, **k))[1]
+        win.run("speed:4")
+        pump(0.3)
+        c0 = clips("video")[0]
+        check(any("background" in t for t in said), "R9-09: a long clip's new speed is rendered in the background, and the window says so", said)
+        if not engine.retime_in_preview():
+            check(wait(lambda: engine.draft_copy(c0["media"], c0) is not None, 60),
+                  "R9-09: on this GStreamer a quick copy comes first, for the preview")
+        check(wait(lambda: engine.fixed_copy(c0["media"], c0) is not None and "rendered at its new speed" in note(), 120),
+              "R9-09: then the real copy, and the window says when it is done", note())
+    finally:
+        engine.RETIME_AUTO = keep_auto
+        win.__dict__.pop("notice", None)
+    win.run("undo")
+    settle()
 
     # ---------------------------------------------------------------- R9-24: keys while a slider has them
     x, y = clip_xy(clips("video")[0])
@@ -314,6 +347,26 @@ try:
     check(recovery.pending() == [], "once answered it isn't offered again")
     w5.project.dirty = False
     w5.run("close")
+
+    # ---------------------------------------------------------------- R9-05: the part of a gap that stays open is told
+    pj = model.Project(model.new_project(1920, 1080, 30))
+    fm = pj.add_media(engine.probe(FILM))
+    pj.add_media_split("video", fm)
+    vo = pj.add_clip("audio", pj.add_media(engine.probe(MEDIA["speech"])), at=8.0)
+    pj.add_clip("video", pj.add_media(engine.probe(MEDIA["photo"])), at=8.0)
+    pj.add_media_split("video", fm, at=pj.track("video")[-1]["start"] + pj.track("video")[-1]["duration"])
+    pf = os.path.join(T, "gap.reel")
+    pj.save(pf)
+    w6 = app.new_window(pf)
+    pump(0.8)
+    before = line(w6)
+    w6.timeline.select([vo["id"]])
+    w6.cmd_delete(ripple=True)
+    pump(0.3)
+    check("stays open" in note(w6) and line(w6).split(" | ")[0] == before.split(" | ")[0],
+          "R9-05: a ripple delete that can't close all of the gap says how much stays open", (note(w6), before, line(w6)))
+    w6.project.dirty = False
+    w6.run("close")
     win.project.dirty = False
     shutil.rmtree(T, ignore_errors=True)
 except Exception:

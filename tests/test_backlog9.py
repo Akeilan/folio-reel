@@ -211,6 +211,7 @@ p.delete([vo["id"]], ripple=True)
 check(not p.out_of_step() and line(p) == "v: 0.00-8.00 8.00-13.00 13.00-21.00 | a: 0.00-8.00 13.00-21.00",
       "R9-05: a gap that a later picture's place won't let close stays open, rather than landing clips on each other",
       line(p))
+check(abs(getattr(p, "ripple_short", 0.0) - 4.0) < 0.01, "R9-05: and how much of it stays open is told", getattr(p, "ripple_short", None))
 
 # ---------------------------------------------------------------- R9-13: edits beside a transition
 p = three(False)
@@ -504,6 +505,35 @@ out, ok, ex = export(p, "over.mp4")
 check(ok and colours(out, [0.5, 5.5]) == ["red", "cyan"], "R9-10: and a caption over a film still renders (refused on 24.04 when the mixer was asked instead)",
       (ok, ex.error))
 
+# a film is encoded for its quality, not to a fixed bitrate: the encoder used to cap every film at
+# 2 Mbit/s (WebM at 256 kbit/s), because its settings were made after the encoder was
+busy = P("busy1080.mp4")
+if not os.path.exists(busy):
+    ff("-f", "lavfi", "-t", "2", "-i", "testsrc2=s=1920x1080:r=25,noise=alls=30:allf=t", "-c:v", "libx264", "-preset", "veryfast",
+       "-crf", "16", "-pix_fmt", "yuv420p", busy)
+
+
+def rate_of(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=bit_rate", "-of", "csv=p=0", path],
+                       capture_output=True, text=True).stdout.strip()
+    return int(r) if r.isdigit() else 0
+
+
+for fmt, least in (("mp4", 8000000), ("webm", 2000000)):
+    p = proj()
+    p.add_clip("video", media(p, "busy1080.mp4"))
+    out, ok, ex = export(p, "busy." + fmt, "1080p")
+    check(ok and rate_of(out) > least, "a detailed 1080p film gets the bitrate its picture needs (%s)" % fmt.upper(), rate_of(out))
+mem = os.path.join(T, "mem.py")
+open(mem, "w").write("import resource, sys\nsys.path[:0] = %r\nfrom folio_reel import engine, model\n"
+                     "p = model.Project(model.new_project(1920, 1080, 30))\n"
+                     "p.add_clip('video', p.add_media(engine.probe(%r)))\np.add_clip('titles', 'caption', text='Over the film')\n"
+                     "ok = engine.Exporter(p, %r, 'mp4', '4k').run_sync(600)\n"
+                     "print(ok, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024)\n"
+                     % (sys.path[:3], P("steps.mp4"), os.path.join(T, "4k.mp4")))
+r = subprocess.run([sys.executable, mem], capture_output=True, text=True).stdout.split()
+check(len(r) == 2 and r[0] == "True" and int(r[1]) < 2200, "R9-10: a 4K export with a caption needs under 2.2 GB (it took 3.1)", r)
+
 # ---------------------------------------------------------------- R9-03, R9-19, R9-34, R9-36: pictures
 for name in ("pic.bmp", "pic.tiff", "anim.gif", "pic.jpg"):
     p = proj()
@@ -614,6 +644,117 @@ check(len(todo) == 2 and {j[0] for j in todo} == {"fix"}, "R9-09: a speed change
 out, ok, ex = export(p, "fast.mp4")
 got = colours(out, [k * 0.5 + 0.2 for k in range(8)])
 check(ok and got == COLS and not engine.to_prepare(p), "R9-09: and the film then runs the whole clip at 2×", got)
+fx = engine.fixed_copy(pic["media"], snd)
+codec = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0",
+                        fx or "/nonexistent"], capture_output=True, text=True).stdout.strip()
+check(codec == "alac", "R9-11: a sped-up copy keeps its sound lossless, so its cuts are clean too", (fx, codec))
+for split in (True, False):
+    p = proj()
+    m = media(p, "steps.mp4")
+    pic = (p.add_media_split("video", m)[0] if split else p.add_clip("video", m))
+    p.set_speed(pic["id"], 2.0)
+    for t in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5):
+        p.split_at(t)
+    out, ok, ex = export(p, "fastcuts_%s.mp4" % split)
+    g = gaps(sound(out), 3.9)
+    check(ok and not g, "R9-11: seven cuts inside a sped-up clip leave no silence (%s)"
+          % ("sound on the Audio track" if split else "sound kept with the picture"), g[:8])
+
+# ---------------------------------------------------------------- R9-09: the preview's quick copy of a new speed
+shutil.rmtree(engine.fix_dir(), ignore_errors=True)
+p = proj()
+pic, snd = p.add_media_split("video", media(p, "steps.mp4"))
+p.set_speed(pic["id"], 2.0)
+dm = p.media_by_uri(pic["media"])
+made = [engine.make_fix(dm, engine.fix_settings(c), draft=True) for c in (pic, snd)]
+dw = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=width", "-of", "csv=p=0", made[0] or "/x"],
+                    capture_output=True, text=True).stdout.strip()
+check(all(made) and engine.fixed_copy(pic["media"], pic) is None and dw == "640" and len(engine.to_prepare(p)) == 2,
+      "R9-09: the quick copy is no bigger than an editing copy, isn't the real copy, and an export still waits for that", (made, dw))
+keep = engine.build
+engine.build = lambda *a, **k: keep(*a, **dict(k, preview=True))
+try:
+    out, ok, ex = export(p, "draft.mp4", prepare=False)
+finally:
+    engine.build = keep
+got = colours(out, [k * 0.5 + 0.2 for k in range(8)])
+check(ok and got == COLS, "R9-09: the preview plays the whole clip at 2× from the quick copy, on every GStreamer", got)
+p.set(pic["id"], crop={"l": 0.5, "r": 0.0, "t": 0.0, "b": 0.0})
+engine.build = lambda *a, **k: keep(*a, **dict(k, preview=True))
+try:
+    out, ok, ex = export(p, "draftcrop.mp4", prepare=False)
+finally:
+    engine.build = keep
+row = [named(at(out, 1.2, fx, 0.5)) for fx in (0.1, 0.5, 0.9)]
+check(ok and row == ["black", "blue", "black"], "R9-09: a crop of the quick copy is the same crop", row)
+
+# ---------------------------------------------------------------- R4-02: the key's colour spill comes off
+spillf = P("spill2.mp4")
+if not os.path.exists(spillf):
+    # a green screen with a grey subject tinted green by it, as light off a screen does
+    ff("-f", "lavfi", "-t", "2", "-i", "color=c=0x00ff00:s=640x360:r=25", "-f", "lavfi", "-t", "2", "-i", "color=c=0xb4c890:s=320x180:r=25",
+       "-filter_complex", "[0:v][1:v]overlay=160:90", "-c:v", "libx264", "-preset", "veryfast", "-crf", "10", "-pix_fmt", "yuv444p", spillf)
+from folio_reel import despill  # noqa: E402
+check(despill.available(), "R4-02: the spill remover is there (GStreamer's Python bindings and numpy)")
+for amount in (0.0, 1.0):
+    p = proj(640, 360, 25)
+    p.add_clip("video", media(p, "tall.png"))
+    k = p.add_clip("titles", media(p, "spill2.mp4"), at=0)
+    p.set(k["id"], chroma=True, chroma_spill=amount)
+    out, ok, ex = export(p, "spill%d.mp4" % amount)
+    mid = at(out, 1.0, 0.5, 0.5)
+    if amount == 0.0:
+        before = mid
+        check(ok and mid is not None and mid[1] - max(mid[0], mid[2]) > 15, "R4-02: keyed without it, the subject keeps the screen's green tint", mid)
+    else:
+        check(ok and mid is not None and mid[1] - max(mid[0], mid[2]) < 8 and abs(mid[0] - before[0]) < 12,
+              "R4-02: with Remove spill the green comes off and the rest of the colour stays", (before, mid))
+edge = [named(at(out, 1.0, fx, fy)) for fx, fy in ((0.05, 0.5), (0.95, 0.5), (0.5, 0.1))]
+check(edge == ["black", "black", "red"], "R4-02: and the screen itself is still keyed out, showing the picture under it", edge)
+
+# ---------------------------------------------------------------- a crop of a phone film shot upright
+# stored 640×360 with a quarter of each colour, marked to be shown turned: the crop's sides are the
+# sides you see, in the export and in the preview's small copy alike
+quad = P("turned.mp4")
+if not os.path.exists(quad):
+    q = lambda c: ["-f", "lavfi", "-t", "2", "-i", "color=c=%s:s=320x180:r=25" % c]
+    ff(*(q("red") + q("blue") + q("green") + q("yellow")), "-filter_complex", "[0:v][1:v]hstack[a];[2:v][3:v]hstack[b];[a][b]vstack",
+       "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", P("flat.mp4"))
+    if subprocess.run(FF + ["-display_rotation", "90", "-i", P("flat.mp4"), "-c", "copy", quad]).returncode != 0:
+        ff("-i", P("flat.mp4"), "-c", "copy", "-metadata:s:v:0", "rotate=90", quad)
+qi = engine.probe(quad)
+check(qi.get("turn") in (90, 270), "the test film is marked to be turned", qi.get("turn"))
+
+
+def grid(path):
+    return [[named(at(path, 1.0, fx, fy)) for fx in (0.1, 0.4, 0.6, 0.9)] for fy in (0.1, 0.4, 0.6, 0.9)]
+
+
+def cropped(crop, name):
+    p = proj(360, 640, 25)
+    c = p.add_clip("video", p.add_media(qi))
+    if crop:
+        p.set(c["id"], crop=dict({"l": 0.0, "r": 0.0, "t": 0.0, "b": 0.0}, **crop))
+    out, ok, ex = export(p, name)
+    return grid(out) if ok else None
+
+
+for small in (False, True):
+    keep = engine.build
+    if small:
+        engine.make_proxy(qi)
+        engine.build = lambda *a, **k: keep(*a, **dict(k, proxies=True))
+    try:
+        U, L, Tp = cropped({}, "q%d.mp4" % small), cropped({"l": 0.5}, "ql%d.mp4" % small), cropped({"t": 0.5}, "qt%d.mp4" % small)
+    finally:
+        engine.build = keep
+    how = "through the small copy" if small else "in the export"
+    check(U is not None and len({U[0][0], U[0][3], U[3][0], U[3][3]}) == 4 and "black" not in sum(U, []),
+          "a film shot upright fills an upright frame, %s" % how, U)
+    check(L is not None and U is not None and [r[1:3] for r in L] == [[r[3]] * 2 for r in U] and {r[0] for r in L} == {r[3] for r in L} == {"black"},
+          "cropping the left of a film shot upright takes off the left of what you see, %s" % how, (U, L))
+    check(Tp is not None and U is not None and Tp[1:3] == [U[3]] * 2 and Tp[0] == Tp[3] == ["black"] * 4,
+          "cropping the top of a film shot upright takes off the top of what you see, %s" % how, (U, Tp))
 
 # ---------------------------------------------------------------- R9-25: subtitles
 raw = ("1\r\n00:00:01,000 --> 00:00:02,500\r\nCaf\xe9 na\xefve\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\n<i>Italic</i> "
