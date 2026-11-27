@@ -1521,14 +1521,14 @@ def check_project(data):
 
 def uri_to_path(uri):
     if uri.startswith("file://"):
-        from urllib.parse import unquote, urlparse
-        return unquote(urlparse(uri).path)
+        from . import folio_os
+        return folio_os.uri_path(uri)
     return None
 
 
 def path_to_uri(path):
-    from urllib.parse import quote
-    return "file://" + quote(os.path.abspath(path))
+    from . import folio_os
+    return folio_os.file_uri(path)
 
 
 def parse_time(text, fps=None):

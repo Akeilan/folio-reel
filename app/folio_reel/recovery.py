@@ -40,6 +40,9 @@ def clear(rid):
 
 
 def _alive(pid):
+    if os.name == "nt":
+        from . import folio_os
+        return folio_os.process_alive(pid)
     try:
         os.kill(int(pid), 0)
     except (ProcessLookupError, ValueError, TypeError):

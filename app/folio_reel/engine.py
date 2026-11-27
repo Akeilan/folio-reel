@@ -638,6 +638,9 @@ RETIME_AUTO = 180.0                 # footage up to this long is rendered as soo
 
 def ffmpeg_path():
     """Where ffmpeg is, or None."""
+    if os.name == "nt":
+        import shutil
+        return shutil.which("ffmpeg")
     for d in (os.environ.get("PATH") or "/usr/bin:/bin").split(os.pathsep):
         p = os.path.join(d, "ffmpeg")
         if os.path.isfile(p) and os.access(p, os.X_OK):

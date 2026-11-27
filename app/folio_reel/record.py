@@ -2,11 +2,13 @@
 voice-over from the microphone.
 
 X11: the screen and windows through ximagesrc. Wayland: the desktop's screen-cast portal asks
-which screen or window to share, and PipeWire delivers it. Sound: the default microphone
-(FOLIO_REEL_AUDIOSRC overrides the source element, for tests)."""
+which screen or window to share, and PipeWire delivers it. Windows: Direct3D 11 screen capture,
+Media Foundation cameras. Sound: the default microphone (FOLIO_REEL_AUDIOSRC overrides the source
+element, for tests)."""
 import ctypes
 import datetime
 import os
+import sys
 
 from gi.repository import Gio, GLib, Gst
 
@@ -27,12 +29,19 @@ def new_path(kind, ext):
     return os.path.join(out_dir(), "%s %s.%s" % (kind, stamp, ext))
 
 
+WINDOWS = sys.platform == "win32"
+
+
 def is_wayland():
-    return bool(os.environ.get("WAYLAND_DISPLAY")) and not os.environ.get("FOLIO_REEL_FORCE_X11")
+    return not WINDOWS and bool(os.environ.get("WAYLAND_DISPLAY")) and not os.environ.get("FOLIO_REEL_FORCE_X11")
 
 
 def audio_source():
-    return os.environ.get("FOLIO_REEL_AUDIOSRC") or ("pulsesrc" if Gst.ElementFactory.find("pulsesrc") else "autoaudiosrc")
+    if os.environ.get("FOLIO_REEL_AUDIOSRC"):
+        return os.environ["FOLIO_REEL_AUDIOSRC"]
+    if WINDOWS:
+        return "wasapisrc" if Gst.ElementFactory.find("wasapisrc") else "autoaudiosrc"
+    return "pulsesrc" if Gst.ElementFactory.find("pulsesrc") else "autoaudiosrc"
 
 
 def cameras():
@@ -55,7 +64,10 @@ def cameras():
 
 # ------------------------------------------------------------------ X11 windows
 def x11_windows():
-    """[(xid, title)] of the top-level windows on an X11 display."""
+    """[(xid, title)] of the top-level windows on an X11 display (on Windows: [(window handle,
+    title)] of the visible windows)."""
+    if WINDOWS:
+        return _windows_windows()
     try:
         x = ctypes.cdll.LoadLibrary("libX11.so.6")
     except OSError:
@@ -115,7 +127,34 @@ def x11_windows():
     return out
 
 
+def _windows_windows():
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    out = []
+    proto = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def each(h, _l):
+        if u.IsWindowVisible(h) and not u.GetWindow(h, 4):           # GW_OWNER: not a tool window
+            n = u.GetWindowTextLengthW(h)
+            if n:
+                buf = ctypes.create_unicode_buffer(n + 1)
+                u.GetWindowTextW(h, buf, n + 1)
+                size = window_size(h)
+                if size and size[0] >= 80 and size[1] >= 60:
+                    out.append((int(h), buf.value))
+        return True
+    u.EnumWindows(proto(each), 0)
+    return out
+
+
 def window_size(xid):
+    if WINDOWS:
+        from ctypes import wintypes
+        r = wintypes.RECT()
+        if not ctypes.windll.user32.GetWindowRect(int(xid), ctypes.byref(r)):
+            return None
+        w, h = r.right - r.left, r.bottom - r.top
+        return (w, h) if w > 1 and h > 1 else None
     try:
         import gi
         gi.require_version("GdkX11", "3.0")
@@ -216,7 +255,20 @@ class Recorder:
         if self.kind in ("screen", "window") and is_wayland():
             Portal(self.kind == "window", self._from_portal, lambda msg: self.on_state("error", msg)).start()
             return
-        if self.kind == "screen":
+        if WINDOWS and self.kind in ("screen", "window"):
+            src = "d3d11screencapturesrc show-cursor=true"
+            size = None
+            if self.kind == "window":
+                src += " window-handle=%d" % int(self.xid)
+                size = window_size(self.xid)
+            # the frames back in ordinary memory; H.264 wants even sizes, and a window can be any size
+            src += " ! d3d11download ! videoconvert ! videoscale"
+            if size:
+                src += " ! video/x-raw,width=%d,height=%d" % (size[0] // 2 * 2, size[1] // 2 * 2)
+        elif WINDOWS and self.kind == "camera":
+            src = "videotestsrc is-live=true pattern=ball" if self.device == "test" else \
+                ("mfvideosrc device-path=\"%s\"" % self.device.replace("\\", "\\\\") if self.device else "mfvideosrc")
+        elif self.kind == "screen":
             src = "ximagesrc use-damage=false show-pointer=true"
         elif self.kind == "window":
             src = "ximagesrc use-damage=false show-pointer=true xid=%d" % int(self.xid)

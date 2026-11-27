@@ -6,6 +6,10 @@ titles and music, and make a file. Part of Folio Studio.
 It is the newest app in the suite and the least finished. What is here works; Backlog 4 lists
 what a video editor still needs.
 
+## What's new in 0.17.0
+
+- Runs on Windows as part of Folio Studio's MSI: the screen, a window, the camera and the microphone record through Windows' own capture, and file addresses use Windows paths.
+
 ## What's new in 0.16.0
 
 The known limits left after Backlog 9:
