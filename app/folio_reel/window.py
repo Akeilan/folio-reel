@@ -2347,9 +2347,16 @@ class ReelWindow(Gtk.ApplicationWindow):
             c["id"], label="Inset Border", inset=dict(model.inset_of(c) or model.DEFAULT_INSET, border=n)))
 
     def cmd_swap_inset(self):
-        sel = self.picture_clips()
+        """Swap (Ctrl+Q): the selected inset and the picture under it change places; with nothing
+        selected that can swap, the inset at the playhead does."""
+        p = self.project
+        sel = [c for c in self.picture_clips() if p.inset_partner(c["id"]) is not None]
         if not sel:
-            self.notice("Select the inset, or the picture under it, first.")
+            t = self.playhead
+            sel = [c for c in p.track("overlay") + p.track("video")
+                   if c["kind"] == "media" and c["start"] - 1e-6 <= t < model.end_of(c) and p.inset_partner(c["id"])]
+        if not sel:
+            self.notice("Swap needs two pictures at the same time, one on the Video track and one on Overlay.")
             return None
         got = self.edit(lambda p: p.swap_inset(sel[0]["id"]))
         if got:
@@ -2458,7 +2465,7 @@ class ReelWindow(Gtk.ApplicationWindow):
                     "i": "import-media", "x": "cut", "c": "copy", "v": "paste", "a": "select-all", "equal": "zoom-in",
                     "plus": "zoom-in", "kp_add": "zoom-in", "minus": "zoom-out", "kp_subtract": "zoom-out", "0": "zoom-fit",
                     "t": "insert-title", "b": "split", "g": "group", "j": "go-to-time",
-                    "l": "linked-selection"}
+                    "l": "linked-selection", "q": "swap-inset"}
             if shift:
                 cmds = {"s": "save-as", "z": "redo", "g": "ungroup"}
             if low in cmds:

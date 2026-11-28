@@ -228,7 +228,7 @@ def build_ribbon(win):
               tip="Inset: show the selected clip smaller, in a corner of the picture (picture in picture). "
                   "Drag it in the preview to move it; drag its corner to size it"),
         [B.small("Swap", "reel-swap", "swap-inset", "SW",
-                 tip="Swap: the inset becomes the full picture and the full picture the inset (Video and Overlay)"),
+                 tip="Swap (Ctrl+Q): the inset becomes the full picture and the full picture the inset. With nothing selected, the inset at the playhead swaps"),
          B.small("Hide Picture", "reel-hide", "hide-picture", "HP", state="hidden",
                  tip="Hide Picture: leave the selected clip's picture out without deleting it; its sound still plays"),
          B.small("Border", "reel-box", None, "BO",
