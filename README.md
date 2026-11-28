@@ -6,10 +6,11 @@ titles and music, and make a file. Part of Folio Studio.
 It is the newest app in the suite and the least finished. What is here works; Backlog 4 lists
 what a video editor still needs.
 
-## What's new in 0.18.1
+## What's new in 0.18.2
 
-- **Ctrl+Q swaps** which picture is large, even while the preview is full screen. With nothing
-  selected it swaps the inset at the playhead.
+- **Ctrl+R swaps** which picture is large, even while the preview is full screen. With nothing
+  selected it swaps the inset at the playhead. (0.18.1 had it on Ctrl+Q, which closes most other
+  programs.)
 
 ## What's new in 0.18.0
 
@@ -22,7 +23,7 @@ For recording yourself at your desk with your screen beside you:
 - **Picture in picture**: any picture on Overlay is an inset. Set its corner, size, place and border
   in Clip Settings or under Inset on the Effects tab, or drag it in the preview: inside to move it,
   a corner to size it.
-- **Swap** (Ctrl+Q) makes the inset the full picture and the full picture the inset: your face large and
+- **Swap** (Ctrl+R) makes the inset the full picture and the full picture the inset: your face large and
   the screen small, or the other way round. Split the clips first to swap for part of the film.
 - **Hide Picture** leaves a picture out without deleting it, so your face can come and go. Its
   sound still plays.

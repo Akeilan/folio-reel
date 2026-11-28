@@ -266,11 +266,18 @@ try:
           "R9-02: Find File puts it right", note(w3))
     w3.flush()
     pump(0.5)
-    w3.seek(1.5)
-    w3._do_seek()
-    pump(0.4)
-    pb = w3.preview.snapshot()
-    px1 = tuple(pb.scale_simple(1, 1, 2).get_pixels()[:3]) if pb is not None else None
+    px1 = None
+    for _try in range(10):
+        # the preview is rebuilt with the file found again; on a busy machine that can take a few
+        # seconds, and a picture fetched before it is the gap the missing clip left
+        w3.seek(1.5)
+        w3._do_seek()
+        pump(0.4)
+        pb = w3.preview.snapshot()
+        px1 = tuple(pb.scale_simple(1, 1, 2).get_pixels()[:3]) if pb is not None else None
+        if px1 and px1[1] > 90 and px1[0] < 60:
+            break
+        pump(0.4)
     check(px1 and px1[1] > 90 and px1[0] < 60, "R9-02: and the clip plays again", px1)
     w3.project.dirty = False
     w3.run("close")

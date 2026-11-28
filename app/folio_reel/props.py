@@ -404,7 +404,7 @@ class ClipSettings(Gtk.Box):
             self.controls[k].set_sensitive(ins is not None)
         if p.inset_partner(c["id"]) is not None:
             sw = Gtk.Button(label="Swap with the picture %s" % ("under it" if track == "overlay" else "over it"))
-            sw.set_tooltip_text("The inset becomes the full picture, and the full picture the inset (Ctrl+Q)")
+            sw.set_tooltip_text("The inset becomes the full picture, and the full picture the inset (Ctrl+R)")
             sw.connect("clicked", lambda _b: self.win.run("swap-inset"))
             self.controls["swap"] = sw
             box.pack_start(sw, False, False, 0)

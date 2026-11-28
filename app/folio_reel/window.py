@@ -2347,7 +2347,7 @@ class ReelWindow(Gtk.ApplicationWindow):
             c["id"], label="Inset Border", inset=dict(model.inset_of(c) or model.DEFAULT_INSET, border=n)))
 
     def cmd_swap_inset(self):
-        """Swap (Ctrl+Q): the selected inset and the picture under it change places; with nothing
+        """Swap (Ctrl+R): the selected inset and the picture under it change places; with nothing
         selected that can swap, the inset at the playhead does."""
         p = self.project
         sel = [c for c in self.picture_clips() if p.inset_partner(c["id"]) is not None]
@@ -2465,7 +2465,7 @@ class ReelWindow(Gtk.ApplicationWindow):
                     "i": "import-media", "x": "cut", "c": "copy", "v": "paste", "a": "select-all", "equal": "zoom-in",
                     "plus": "zoom-in", "kp_add": "zoom-in", "minus": "zoom-out", "kp_subtract": "zoom-out", "0": "zoom-fit",
                     "t": "insert-title", "b": "split", "g": "group", "j": "go-to-time",
-                    "l": "linked-selection", "q": "swap-inset"}
+                    "l": "linked-selection", "r": "swap-inset"}
             if shift:
                 cmds = {"s": "save-as", "z": "redo", "g": "ungroup"}
             if low in cmds:
