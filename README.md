@@ -6,6 +6,25 @@ titles and music, and make a file. Part of Folio Studio.
 It is the newest app in the suite and the least finished. What is here works; Backlog 4 lists
 what a video editor still needs.
 
+## What's new in 0.18.0
+
+For recording yourself at your desk with your screen beside you:
+
+- **Screen and Camera** (Insert tab) records the screen, or one window, and your webcam at once,
+  with the microphone. The two files keep step. The screen goes on the Video track and your face on
+  the new **Overlay** track as an inset, grouped so they move together. You choose the corner and
+  the size before you start, and can watch yourself live in the recording bar.
+- **Picture in picture**: any picture on Overlay is an inset. Set its corner, size, place and border
+  in Clip Settings or under Inset on the Effects tab, or drag it in the preview: inside to move it,
+  a corner to size it.
+- **Swap** makes the inset the full picture and the full picture the inset: your face large and
+  the screen small, or the other way round. Split the clips first to swap for part of the film.
+- **Hide Picture** leaves a picture out without deleting it, so your face can come and go. Its
+  sound still plays.
+- **Shape**: besides 16:9, 9:16, 1:1 and 4:3, there are 4:5, 3:2 and 21:9, and Custom Shape takes
+  any ratio (2.39:1, say). Each clip can **fit** the frame whole, with bars, or **fill** it, with
+  the overhang cut off.
+
 ## What's new in 0.17.0
 
 - Runs on Windows as part of Folio Studio's MSI: the screen, a window, the camera and the microphone record through Windows' own capture, and file addresses use Windows paths.
@@ -43,9 +62,10 @@ dealt with.
 ## What it does
 
 - **Media**: import video, pictures and sound; record the screen, a window, a webcam or the
-  microphone straight onto the timeline.
-- **Timeline**: several tracks, drag to arrange, trim, split, ripple delete, snapping, zoom, and
-  each clip's sound drawn as a waveform so a cut can be made on what you hear.
+  microphone straight onto the timeline, or the screen and the webcam at once.
+- **Timeline**: Titles, Overlay (picture in picture), Video, Audio and Music tracks; drag to
+  arrange, trim, split, ripple delete, snapping, zoom, and each clip's sound drawn as a waveform
+  so a cut can be made on what you hear.
 - **Groups**: Ctrl+G makes the selected clips one group — clicking one picks them all, and they
   move and trim as a single clip until Ctrl+Shift+G breaks them up.
 - **Markers**: M marks this moment on the timeline, Shift+M names it and picks its colour, and
@@ -71,7 +91,8 @@ dealt with.
   the output while it plays.
 - **Preview**: play it at full, half or quarter size, and make small copies of big videos to edit
   through (the originals are what every export uses).
-- **Export**: MP4 or WebM, at 24, 25, 30 or 60 frames a second, in 16:9, 4:3, 1:1 or 9:16. Named
+- **Export**: MP4 or WebM, at 24, 25, 30 or 60 frames a second, in any shape: 16:9, 9:16, 1:1,
+  4:3, 4:5, 3:2, 21:9 or a ratio of your own. Named
   presets pick the format and the size in one click, and several exports wait their turn and run
   one after another while you keep editing.
 

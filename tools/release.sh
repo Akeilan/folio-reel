@@ -8,12 +8,12 @@ XD=${XD:-95}
 V=$(sed -n 's/^Version: //p' $R/packaging/DEBIAN/control)
 /home/claude/mounts.sh >/dev/null 2>&1
 pgrep -x Xvfb -a | grep -q ":$XD " || { rm -f /tmp/.X$XD-lock /tmp/.X11-unix/X$XD; setsid -f Xvfb :$XD -screen 0 1600x1000x24 -nolisten tcp </dev/null >/dev/null 2>&1; sleep 1; }
-UI=${UI_TESTS:-ui_basic.py ui_record.py ui_steady.py ui_scrub.py ui_picture.py ui_sound.py ui_speed.py ui_backlog9.py}
+UI=${UI_TESTS:-ui_basic.py ui_record.py ui_steady.py ui_scrub.py ui_picture.py ui_sound.py ui_speed.py ui_backlog9.py ui_r10.py}
 MIC="FOLIO_REEL_AUDIOSRC='audiotestsrc is-live=true freq=500'"
 mkdir -p /srv/jammy/src/reel && rsync -a --delete --exclude .git $R/ /srv/jammy/src/reel/
 if [ -z "${INSTALLED_ONLY:-}" ]; then
 echo "== engine"
-chroot /srv/jammy bash -c "cd /src/reel; python3 tests/test_engine.py; python3 tests/test_cli.py; python3 tests/test_backlog9.py" 2>&1 | grep -E '^FAIL|checks|FAILED|Traceback'
+chroot /srv/jammy bash -c "cd /src/reel; python3 tests/test_engine.py; python3 tests/test_cli.py; python3 tests/test_backlog9.py; export $MIC; DISPLAY=:$XD python3 tests/test_r10.py" 2>&1 | grep -E '^FAIL|checks|FAILED|Traceback'
 echo "== ui (source)"
 for u in $UI; do
   echo $u
@@ -34,7 +34,7 @@ for m in ${MACHINES:-/srv/jammy /srv/nolo /srv/noble}; do
   flock /home/claude/.dpkg.lock chroot $m bash -c "DEBIAN_FRONTEND=noninteractive apt-get install -y -q --reinstall /tmp/folio-reel_${V}_all.deb >/tmp/reel-install.log 2>&1 || tail -5 /tmp/reel-install.log; dpkg -l folio-reel | tail -1 | awk '{print \$1, \$3}'; folio-reel --version"
   rm -rf $m/tmp/reeltests; mkdir -p $m/tmp/reeltests; cp -r $R/tests/* $m/tmp/reeltests/
   echo "== installed in $m"
-  chroot $m bash -c "cd /tmp/reeltests; export PYTHONPATH=/usr/lib/folio-reel; python3 test_engine.py 2>&1 | grep -E '^FAIL|checks'; REEL_CMD=/usr/bin/folio-reel python3 test_cli.py 2>&1 | grep -E '^FAIL|checks'; REEL_CMD=/usr/bin/folio-reel python3 test_backlog9.py 2>&1 | grep -E '^FAIL|checks|Traceback'"
+  chroot $m bash -c "cd /tmp/reeltests; export PYTHONPATH=/usr/lib/folio-reel; python3 test_engine.py 2>&1 | grep -E '^FAIL|checks'; REEL_CMD=/usr/bin/folio-reel python3 test_cli.py 2>&1 | grep -E '^FAIL|checks'; REEL_CMD=/usr/bin/folio-reel python3 test_backlog9.py 2>&1 | grep -E '^FAIL|checks|Traceback'; export $MIC; DISPLAY=:$XD python3 test_r10.py 2>&1 | grep -E '^FAIL|checks|Traceback'"
   for u in $UI; do
     chroot $m bash -c "cd /tmp/reeltests; export $MIC; DISPLAY=:$XD UI_TIMEOUT=500 sh run_installed.sh /tmp/reeltests/$u 2>&1 | grep -E '^FAIL|checks|Traceback'"
   done

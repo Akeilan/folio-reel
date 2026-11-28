@@ -1,5 +1,5 @@
 """Recording straight into the project (R3-07): the screen, one window, the camera, or a
-voice-over from the microphone.
+voice-over from the microphone; or the screen (or a window) and the camera at once (R10-03).
 
 X11: the screen and windows through ximagesrc. Wayland: the desktop's screen-cast portal asks
 which screen or window to share, and PipeWire delivers it. Windows: Direct3D 11 screen capture,
@@ -235,50 +235,79 @@ class Portal:
 
 
 # ------------------------------------------------------------------ the recorder
+KINDS = ("screen", "window", "camera", "voice", "screen+camera", "window+camera")
+NAMES = {"screen": "Screen Recording", "window": "Window Recording", "camera": "Camera Recording",
+         "voice": "Voice-over"}
+
+
+def camera_source(device):
+    """The element description that reads a camera (device "test": a moving test picture)."""
+    if device == "test":
+        return "videotestsrc is-live=true pattern=ball"
+    if WINDOWS:
+        return "mfvideosrc device-path=\"%s\"" % device.replace("\\", "\\\\") if device else "mfvideosrc"
+    return "v4l2src device=\"%s\"" % device if device else "v4l2src"
+
+
+def screen_source(kind, xid=None):
+    """The element description that reads the whole screen or one window (X11 and Windows; on
+    Wayland the portal hands over a PipeWire stream instead)."""
+    if WINDOWS:
+        src = "d3d11screencapturesrc show-cursor=true"
+        size = None
+        if kind == "window":
+            src += " window-handle=%d" % int(xid)
+            size = window_size(xid)
+        # the frames back in ordinary memory; H.264 wants even sizes, and a window can be any size
+        src += " ! d3d11download ! videoconvert ! videoscale"
+        if size:
+            src += " ! video/x-raw,width=%d,height=%d" % (size[0] // 2 * 2, size[1] // 2 * 2)
+        return src
+    if kind == "screen":
+        return "ximagesrc use-damage=false show-pointer=true"
+    src = "ximagesrc use-damage=false show-pointer=true xid=%d" % int(xid)
+    size = window_size(xid)
+    if size:
+        # H.264 wants even sizes; a window can be any size
+        src += " ! videoconvert ! videoscale ! video/x-raw,width=%d,height=%d" % (size[0] // 2 * 2, size[1] // 2 * 2)
+    return src
+
+
 class Recorder:
-    """kind: 'screen', 'window', 'camera' or 'voice'. on_state(state, info): 'recording',
-    ('done', path) or ('error', message)."""
-    def __init__(self, kind, on_state, xid=None, device=None, sound=True):
+    """kind: 'screen', 'window', 'camera', 'voice', or 'screen+camera' / 'window+camera' (R10-03:
+    both at once, in one pipeline, so the two files keep step). on_state(state, info): 'recording',
+    ('done', path) — for screen and camera ('done', (screen file, camera file, how many seconds
+    after the screen's first frame the camera's came)) — or ('error', message).
+    view=True: the camera is also shown live, in self.view (a widget) once recording starts."""
+    def __init__(self, kind, on_state, xid=None, device=None, sound=True, view=False):
         engine.init()
         self.kind = kind
         self.on_state = on_state
         self.xid = xid
         self.device = device
         self.sound = sound
-        self.path = new_path({"screen": "Screen Recording", "window": "Window Recording", "camera": "Camera Recording",
-                              "voice": "Voice-over"}[kind], "wav" if kind == "voice" else "mp4")
+        self.both = "+" in kind
+        self.screen_kind = kind.split("+")[0]
+        self.path = new_path(NAMES[self.screen_kind], "wav" if kind == "voice" else "mp4")
+        self.camera_path = new_path("Camera Recording", "mp4") if self.both else None
+        if self.camera_path == self.path:
+            self.camera_path = self.path[:-4] + " (camera).mp4"
+        self.want_view = view and (self.both or kind == "camera")
+        self.view = None
+        self.on_view = None         # called with the live view's widget before recording starts
+        self.first = {}             # the first frame's time on each picture branch
         self.pipeline = None
         self.started = None
         self._stopping = False
 
     def start(self):
-        if self.kind in ("screen", "window") and is_wayland():
-            Portal(self.kind == "window", self._from_portal, lambda msg: self.on_state("error", msg)).start()
+        if self.screen_kind in ("screen", "window") and is_wayland():
+            Portal(self.screen_kind == "window", self._from_portal, lambda msg: self.on_state("error", msg)).start()
             return
-        if WINDOWS and self.kind in ("screen", "window"):
-            src = "d3d11screencapturesrc show-cursor=true"
-            size = None
-            if self.kind == "window":
-                src += " window-handle=%d" % int(self.xid)
-                size = window_size(self.xid)
-            # the frames back in ordinary memory; H.264 wants even sizes, and a window can be any size
-            src += " ! d3d11download ! videoconvert ! videoscale"
-            if size:
-                src += " ! video/x-raw,width=%d,height=%d" % (size[0] // 2 * 2, size[1] // 2 * 2)
-        elif WINDOWS and self.kind == "camera":
-            src = "videotestsrc is-live=true pattern=ball" if self.device == "test" else \
-                ("mfvideosrc device-path=\"%s\"" % self.device.replace("\\", "\\\\") if self.device else "mfvideosrc")
-        elif self.kind == "screen":
-            src = "ximagesrc use-damage=false show-pointer=true"
-        elif self.kind == "window":
-            src = "ximagesrc use-damage=false show-pointer=true xid=%d" % int(self.xid)
-            size = window_size(self.xid)
-            if size:
-                # H.264 wants even sizes; a window can be any size
-                src += " ! videoconvert ! videoscale ! video/x-raw,width=%d,height=%d" % (size[0] // 2 * 2, size[1] // 2 * 2)
+        if self.screen_kind in ("screen", "window"):
+            src = screen_source(self.screen_kind, self.xid)
         elif self.kind == "camera":
-            src = "videotestsrc is-live=true pattern=ball" if self.device == "test" else \
-                ("v4l2src device=\"%s\"" % self.device if self.device else "v4l2src")
+            src = camera_source(self.device)
         else:
             src = None
         self._launch(src)
@@ -286,17 +315,34 @@ class Recorder:
     def _from_portal(self, fd, node):
         self._launch("pipewiresrc fd=%d path=%d do-timestamp=true keepalive-time=1000 always-copy=true" % (fd, node))
 
+    @staticmethod
+    def _loc(path):
+        return path.replace("\\", "\\\\").replace('"', '\\"')
+
+    def _branch(self, src, name, path, mux, view=False):
+        """One picture branch: source, a mark for its first frame, H.264 into its own MP4."""
+        enc = ("videoconvert ! videorate ! video/x-raw,framerate=30/1 "
+               "! x264enc speed-preset=ultrafast tune=zerolatency key-int-max=60 ! h264parse ! queue "
+               "! mp4mux name=%s ! filesink location=\"%s\"" % (mux, self._loc(path)))
+        if view:
+            return ("%s ! queue ! identity name=first_%s ! tee name=tee_%s "
+                    "tee_%s. ! queue ! %s "
+                    "tee_%s. ! queue leaky=downstream max-size-buffers=2 ! videoconvert ! videoscale "
+                    "! video/x-raw,width=320 ! gtksink name=view sync=false" % (src, name, name, name, enc, name))
+        return "%s ! queue ! identity name=first_%s ! %s" % (src, name, enc)
+
     def _launch(self, vsrc):
-        loc = self.path.replace("\\", "\\\\").replace('"', '\\"')
         if self.kind == "voice":
             desc = ("%s ! queue ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 "
-                    "! wavenc ! filesink location=\"%s\"" % (audio_source(), loc))
+                    "! wavenc ! filesink location=\"%s\"" % (audio_source(), self._loc(self.path)))
         else:
             aac = "avenc_aac" if Gst.ElementFactory.find("avenc_aac") else "voaacenc"
-            desc = ("%s ! queue ! videoconvert ! videorate ! video/x-raw,framerate=30/1 "
-                    "! x264enc speed-preset=ultrafast tune=zerolatency key-int-max=60 ! h264parse ! queue "
-                    "! mp4mux name=mux ! filesink location=\"%s\"" % (vsrc, loc))
+            view = self.want_view and Gst.ElementFactory.find("gtksink") is not None
+            desc = self._branch(vsrc, "main", self.path, "mux", view=view and self.kind == "camera")
+            if self.both:
+                desc += " " + self._branch(camera_source(self.device), "camera", self.camera_path, "cmux", view=view)
             if self.sound:
+                # the microphone goes with the main picture (the screen, when there are two)
                 desc += (" %s ! queue ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 ! %s ! queue ! mux."
                          % (audio_source(), aac))
         try:
@@ -304,34 +350,64 @@ class Recorder:
         except GLib.Error as e:
             self.on_state("error", "Can't record: %s" % e.message)
             return
+        for name in ("main", "camera"):
+            mark = self.pipeline.get_by_name("first_" + name)
+            if mark is not None:
+                mark.get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, self._first_frame, name)
+        sink = self.pipeline.get_by_name("view")
+        if sink is not None:
+            self.view = sink.props.widget
+            # placed before the pipeline starts: a picture widget with no window to be in when it
+            # does gets a window of its own from gtksink
+            if self.on_view is not None:
+                self.on_view(self.view)
         bus = self.pipeline.get_bus()
         bus.add_signal_watch()
         bus.connect("message", self._message)
         if self.pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
-            self._fail("Recording couldn't start.")
+            self._fail("Recording couldn't start." if not self.both else
+                       "Recording couldn't start: check that the camera isn't in use by another program.")
             return
         self.started = GLib.get_monotonic_time()
         self.on_state("recording", None)
+
+    def _first_frame(self, pad, info, name):
+        """The running time of a branch's first frame: what lines the two recordings up."""
+        buf = info.get_buffer()
+        if name not in self.first and buf is not None and buf.pts != Gst.CLOCK_TIME_NONE:
+            self.first[name] = buf.pts          # live sources stamp frames with the running time
+        return Gst.PadProbeReturn.REMOVE if name in self.first else Gst.PadProbeReturn.OK
+
+    def camera_offset(self):
+        """How many seconds after the screen's first frame the camera's first frame came."""
+        if "main" in self.first and "camera" in self.first:
+            return (self.first["camera"] - self.first["main"]) / float(SECOND)
+        return 0.0
 
     def elapsed(self):
         return 0.0 if self.started is None else (GLib.get_monotonic_time() - self.started) / 1e6
 
     def stop(self):
-        """Finish the file properly (the muxer writes its index on end-of-stream)."""
+        """Finish the files properly (the muxer writes its index on end-of-stream)."""
         if self.pipeline is None or self._stopping:
             return
         self._stopping = True
         self.pipeline.send_event(Gst.Event.new_eos())
         GLib.timeout_add_seconds(8, self._force_end)
 
+    def _remove_files(self):
+        for p in (self.path, self.camera_path):
+            if p:
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+
     def cancel(self):
         if self.pipeline is not None:
             self.pipeline.set_state(Gst.State.NULL)
             self.pipeline = None
-        try:
-            os.remove(self.path)
-        except OSError:
-            pass
+        self._remove_files()
 
     def _force_end(self):
         if self.pipeline is not None:
@@ -342,16 +418,16 @@ class Recorder:
         if self.pipeline is not None:
             self.pipeline.set_state(Gst.State.NULL)
             self.pipeline = None
-        try:
-            os.remove(self.path)
-        except OSError:
-            pass
+        self._remove_files()
         self.on_state("error", msg)
 
     def _finish(self):
         self.pipeline.set_state(Gst.State.NULL)
         self.pipeline = None
-        self.on_state("done", self.path)
+        if self.both:
+            self.on_state("done", (self.path, self.camera_path, self.camera_offset()))
+        else:
+            self.on_state("done", self.path)
 
     def _message(self, bus, msg):
         if self.pipeline is None:

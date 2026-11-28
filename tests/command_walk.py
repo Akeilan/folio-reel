@@ -26,6 +26,7 @@ Gtk.MessageDialog.run = fake_run
 Gtk.NativeDialog.run = lambda d: Gtk.ResponseType.CANCEL
 Gtk.Menu.popup_at_pointer = lambda *a: None
 SKIP = {"close", "new", "open", "save", "save-as", "record-screen", "record-window", "record-camera", "record-voice",
+        "record-screen-camera",
         "full-screen", "play"}
 
 

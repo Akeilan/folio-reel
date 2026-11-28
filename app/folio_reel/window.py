@@ -13,7 +13,6 @@ from .ribbon import Ribbon
 from .timeline import Timeline
 
 MEDIA_TYPES = ["video/*", "audio/*", "image/*"]
-ASPECTS = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080), "4:3": (1440, 1080)}
 SHUTTLE = [1, 2, 4, 8]
 SCRUB_MS = 70        # the shortest gap between pictures while the playhead is being dragged (R5-01)
 PROXY_HINT_WIDTH = 1280      # wider than this and small copies are worth mentioning (R5-03)
@@ -87,6 +86,12 @@ class ReelWindow(Gtk.ApplicationWindow):
         self.preview_frame = Gtk.AspectFrame(ratio=16 / 9.0, obey_child=False)
         self.preview_frame.set_shadow_type(Gtk.ShadowType.NONE)
         self.preview_frame.get_style_context().add_class("reel-preview")
+        # the picture, with the inset's handles over it (R10-02)
+        from .insetdrag import InsetHandles
+        self.preview_holder = Gtk.Overlay()
+        self.inset_handles = InsetHandles(self)
+        self.preview_holder.add_overlay(self.inset_handles)
+        self.preview_frame.add(self.preview_holder)
         pv_bg = Gtk.EventBox()
         pv_bg.get_style_context().add_class("reel-preview")
         pv_bg.add(self.preview_frame)
@@ -350,7 +355,7 @@ class ReelWindow(Gtk.ApplicationWindow):
             if w is None:
                 w = Gtk.Label(label="The preview needs GStreamer's GTK sink (gstreamer1.0-gtk3).")
             self.preview_widget = w
-            self.preview_frame.add(w)
+            self.preview_holder.add(w)
             w.show()
         self.preview = engine.Preview(self.project, on_event=self._preview_event, on_widget=attach)
         q = self.app.settings.get("preview_quality", 1)
@@ -418,6 +423,7 @@ class ReelWindow(Gtk.ApplicationWindow):
         return False
 
     def _after_seek(self):
+        self.inset_handles.queue_draw()
         fps = self.project.fps
         self.timecode.set_text("%s / %s" % (model.fmt_time(self.playhead, fps), model.fmt_time(self.project.duration(), fps)))
         self.timeline.show_time(self.playhead)
@@ -549,6 +555,7 @@ class ReelWindow(Gtk.ApplicationWindow):
             self._fit_aspect()
         self.update_title()
         self._update_states()
+        self.inset_handles.queue_draw()
 
     def _refresh_preview(self):
         self._refresh_id = None
@@ -592,10 +599,13 @@ class ReelWindow(Gtk.ApplicationWindow):
     def selection_changed(self):
         self.clipset.refresh()
         self._update_states()
+        self.inset_handles.queue_draw()
 
     def _update_states(self):
         sel = self.timeline.selected_clips()
         self.ribbon.update("muted", "true" if sel and all(c.get("muted") for c in sel) else "false")
+        pics = [c for c in sel if c["kind"] == "media"]
+        self.ribbon.update("hidden", "true" if pics and all(c.get("hidden") for c in pics) else "false")
         self.ribbon.update("snapping", "true" if self.project.snapping else "false")
 
     # ------------------------------------------------------------ files
@@ -894,11 +904,11 @@ class ReelWindow(Gtk.ApplicationWindow):
             tr = track if track in model.TRACKS else self.project.media_kind_track(m)
             if tr in ("audio", "music") and not m.get("has_audio"):
                 tr = self.project.media_kind_track(m)
-            if tr in ("video", "titles") and not (m.get("has_video") or m.get("is_image")):
+            if tr in model.PICTURE_TRACKS and not (m.get("has_video") or m.get("is_image")):
                 tr = "audio"
             where = self.playhead if at is None else at
             snd = None
-            if (tr in ("video", "titles") and self.split_sound() and m.get("has_video")
+            if (tr in model.PICTURE_TRACKS and self.split_sound() and m.get("has_video")
                     and m.get("has_audio") and not m.get("is_image")):
                 got = self.edit(lambda p: p.add_media_split(tr, m, at=where))
                 c, snd = got if got else (None, None)
@@ -1141,6 +1151,20 @@ class ReelWindow(Gtk.ApplicationWindow):
             return
         from . import record
         xid = device = None
+        self._record_opts = {}
+        if kind == "screen+camera":
+            opts = self.ask_screen_camera()
+            if opts is None:
+                return None
+            self._record_opts = opts
+            kind, xid, device = opts["kind"], opts.get("xid"), opts["device"]
+            self.pause()
+            self.recorder = record.Recorder(kind, self._record_state, xid=xid, device=device,
+                                            sound=opts["sound"], view=opts["view"])
+            self._record_at = self.playhead
+            self.record_bar = RecordBar(self, self.recorder)
+            self.recorder.start()
+            return self.recorder
         if kind == "window":
             if record.is_wayland():
                 xid = None
@@ -1162,11 +1186,122 @@ class ReelWindow(Gtk.ApplicationWindow):
                 return
         self.pause()
         self.recorder = record.Recorder(kind, self._record_state, xid=xid, device=device,
-                                        sound=kind in ("camera", "voice") or self.app.settings.get("record_sound", False))
+                                        sound=kind in ("camera", "voice") or self.app.settings.get("record_sound", False),
+                                        view=kind == "camera" and self.app.settings.get("camera_view", True))
         self._record_at = self.playhead
         self.record_bar = RecordBar(self, self.recorder)
         self.recorder.start()
         return self.recorder
+
+    def ask_screen_camera(self):
+        """Screen and Camera (R10-03): what to record, which camera, sound, and where the camera
+        goes. Returns the choices, or None."""
+        from . import record
+        cams = record.cameras()
+        if not cams:
+            self.message("No camera was found.", "Plug in a webcam and try again.")
+            return None
+        st = self.app.settings
+        d = Gtk.Dialog(title="Record Screen and Camera", transient_for=self, modal=True)
+        d.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        d.add_button("Record", Gtk.ResponseType.OK)
+        d.set_default_response(Gtk.ResponseType.OK)
+        g = Gtk.Grid(column_spacing=10, row_spacing=8, margin=12)
+        row = [0]
+
+        def add(label, w):
+            g.attach(Gtk.Label(label=label, xalign=0), 0, row[0], 1, 1)
+            g.attach(w, 1, row[0], 1, 1)
+            row[0] += 1
+            return w
+        what = Gtk.ComboBoxText()
+        sources = [("The whole screen", "screen", None)]
+        if record.is_wayland():
+            sources.append(("A window (the desktop asks which)", "window", None))
+        else:
+            for xid, title in record.x11_windows():
+                if title and "Recording" not in title:
+                    sources.append(("Window: " + (title if len(title) < 50 else title[:47] + "…"), "window", xid))
+        for label, _k, _x in sources:
+            what.append_text(label)
+        what.set_active(0)
+        add("Record", what)
+        cam = Gtk.ComboBoxText()
+        for name, _dev in cams:
+            cam.append_text(name)
+        cam.set_active(0)
+        add("Camera", cam)
+        corner = Gtk.ComboBoxText()
+        for name, _x, _y in model.INSET_CORNERS:
+            corner.append_text(name)
+        corner.set_active(st.get("camera_corner", 3))
+        add("Camera goes", corner)
+        size = Gtk.SpinButton.new_with_range(10, 100, 5)
+        size.set_value(st.get("camera_size", 30))
+        add("Camera size (%)", size)
+        sound = Gtk.CheckButton(label="Record the microphone")
+        sound.set_active(st.get("record_sound_both", True))
+        g.attach(sound, 0, row[0], 2, 1)
+        row[0] += 1
+        view = Gtk.CheckButton(label="Show my camera while recording")
+        view.set_active(st.get("camera_view_both", False))
+        view.set_tooltip_text("A small live view in the recording bar. It is on the screen, so the screen recording shows it too.")
+        g.attach(view, 0, row[0], 2, 1)
+        row[0] += 1
+        hint = Gtk.Label(xalign=0, label="The screen goes on the Video track and the camera on Overlay, as an "
+                                         "inset. Swap, on the Effects tab, puts them the other way round.")
+        hint.set_line_wrap(True)
+        hint.set_max_width_chars(46)
+        hint.get_style_context().add_class("reel-hint")
+        g.attach(hint, 0, row[0], 2, 1)
+        d.get_content_area().add(g)
+        self.screen_camera_dialog = d
+        self.screen_camera_controls = {"what": what, "camera": cam, "corner": corner, "size": size,
+                                       "sound": sound, "view": view}
+        d.show_all()
+        ok = d.run() == Gtk.ResponseType.OK
+        out = None
+        if ok:
+            _l, k, xid = sources[max(0, what.get_active())]
+            ci = max(0, corner.get_active())
+            out = {"kind": k + "+camera", "xid": xid, "device": cams[max(0, cam.get_active())][1],
+                   "sound": sound.get_active(), "view": view.get_active(),
+                   "inset": dict(model.DEFAULT_INSET, size=size.get_value() / 100.0,
+                                 x=model.INSET_CORNERS[ci][1], y=model.INSET_CORNERS[ci][2])}
+            st.update(camera_corner=ci, camera_size=int(size.get_value()), record_sound_both=sound.get_active(),
+                      camera_view_both=view.get_active())
+        d.destroy()
+        self.screen_camera_dialog = None
+        return out
+
+    def _place_screen_camera(self, screen, camera, offset):
+        """The two recordings on the timeline, in step: the screen on Video at the playhead, the
+        camera on Overlay as an inset, both grouped so they move together (R10-03)."""
+        ms = self.import_uris([model.path_to_uri(screen), model.path_to_uri(camera)])
+        if len(ms) < 2:
+            return None
+        ms_screen, ms_cam = ms[0], ms[1]
+        at = self._record_at
+        cam_at, scr_at = (at + offset, at) if offset >= 0 else (at, at - offset)
+        if not self.project.room_on("overlay", cam_at, ms_cam["duration"]):
+            self.notice("The Overlay track is busy at the playhead, so the camera went after what's there.", 14)
+        with self.project.batch("Record Screen and Camera"):
+            ids = self.add_media_to_timeline([ms_screen["uri"]], track="video", at=scr_at)
+            cam = self.edit(lambda p: p.add_clip("overlay", ms_cam, at=cam_at))
+            if cam is not None:
+                inset = (self._record_opts or {}).get("inset")
+                if inset:
+                    self.edit(lambda p: p.set(cam["id"], label="Inset", inset=inset))
+                ids = list(ids or []) + [cam["id"]]
+            if len(ids) >= 2:
+                for c in self.project.all_clips():
+                    if c["id"] in ids and c.get("group"):
+                        # the screen and its split-off sound were a pair: one group for all three
+                        self.edit(lambda p: p.ungroup([c["id"]]))
+                        break
+                self.edit(lambda p: p.group(ids))
+        self.timeline.select(ids)
+        return ids
 
     def _pick(self, title, prompt, items):
         d = Gtk.Dialog(title=title, transient_for=self, modal=True)
@@ -1201,6 +1336,12 @@ class ReelWindow(Gtk.ApplicationWindow):
         rec, self.recorder = self.recorder, None
         if state == "error":
             self.message("Recording", info, Gtk.MessageType.ERROR)
+            return
+        if state == "done" and isinstance(info, tuple):
+            screen, camera, offset = info
+            if os.path.exists(screen) and os.path.exists(camera):
+                self._place_screen_camera(screen, camera, offset)
+                self.notice("Recorded the screen and the camera: %s." % os.path.basename(screen), 12)
             return
         if state == "done" and info and os.path.exists(info):
             ms = self.import_uris([model.path_to_uri(info)])
@@ -1545,6 +1686,9 @@ class ReelWindow(Gtk.ApplicationWindow):
     def cmd_record_voice(self):
         return self.record("voice")
 
+    def cmd_record_screen_camera(self):
+        return self.record("screen+camera")
+
     def _insert_text(self, kind):
         c = self.edit(lambda p: p.add_clip("titles", kind, at=self.playhead))
         if c is not None:
@@ -1814,7 +1958,7 @@ class ReelWindow(Gtk.ApplicationWindow):
         if not sel:
             return
         # a picture's own sound is selected along with it: the transition is the picture's (R9-07)
-        pics = [c for c in sel if self.project.find(c["id"])[0] in ("video", "titles")]
+        pics = [c for c in sel if self.project.find(c["id"])[0] in model.PICTURE_TRACKS]
         if not pics:
             self.notice("Transitions are for the Video and Titles tracks; on sound, use fades.")
             return
@@ -2106,8 +2250,130 @@ class ReelWindow(Gtk.ApplicationWindow):
         return want
 
     def cmd_aspect(self, a):
-        w, h = ASPECTS.get(a, (1920, 1080))
+        """The project's shape (R10-01): a ratio such as 16:9 or 2.39:1, or "custom" to ask."""
+        if a == "custom":
+            a = self.ask_shape()
+            if not a:
+                return None
+        try:
+            rw, _, rh = a.partition(":")
+            w, h = model.shape_size(float(rw), float(rh))
+        except (ValueError, model.EditError) as e:
+            self.notice(str(e) if isinstance(e, model.EditError) else "“%s” isn't a shape: give it as width:height." % a)
+            return None
         self.edit(lambda p: p.set_size(w, h))
+        self.notice("The video is %s now (%d × %d)." % (model.shape_name(w, h), w, h))
+        return (w, h)
+
+    def ask_shape(self):
+        """Custom Shape: any ratio, as width : height. Returns "w:h" or None."""
+        d = Gtk.Dialog(title="Custom Shape", transient_for=self, modal=True)
+        d.add_button("Cancel", Gtk.ResponseType.CANCEL)
+        d.add_button("OK", Gtk.ResponseType.OK)
+        d.set_default_response(Gtk.ResponseType.OK)
+        g = Gtk.Grid(column_spacing=8, row_spacing=8, margin=12)
+        g.attach(Gtk.Label(label="Width : height", xalign=0), 0, 0, 1, 1)
+        w0, h0 = self.project.width, self.project.height
+        sw = Gtk.SpinButton.new_with_range(0.1, 100, 0.01)
+        sh = Gtk.SpinButton.new_with_range(0.1, 100, 0.01)
+        sw.set_digits(2)
+        sh.set_digits(2)
+        name = model.shape_name(w0, h0).split(":")
+        sw.set_value(float(name[0]))
+        sh.set_value(float(name[1]))
+        for x in (sw, sh):
+            x.set_activates_default(True)
+        g.attach(sw, 1, 0, 1, 1)
+        g.attach(Gtk.Label(label=":"), 2, 0, 1, 1)
+        g.attach(sh, 3, 0, 1, 1)
+        size = Gtk.Label(xalign=0)
+        size.get_style_context().add_class("reel-hint")
+        g.attach(size, 0, 1, 4, 1)
+
+        def show(*_a):
+            try:
+                w, h = model.shape_size(sw.get_value(), sh.get_value())
+                size.set_text("The frame will be %d × %d pixels." % (w, h))
+                d.set_response_sensitive(Gtk.ResponseType.OK, True)
+            except model.EditError as e:
+                size.set_text(str(e))
+                d.set_response_sensitive(Gtk.ResponseType.OK, False)
+        sw.connect("value-changed", show)
+        sh.connect("value-changed", show)
+        show()
+        d.get_content_area().add(g)
+        self.shape_dialog = (d, sw, sh)
+        d.show_all()
+        ok = d.run() == Gtk.ResponseType.OK
+        out = "%g:%g" % (sw.get_value(), sh.get_value())
+        d.destroy()
+        self.shape_dialog = None
+        return out if ok else None
+
+    # ------------------------------------------------------------ picture in picture (R10-02)
+    def picture_clips(self):
+        """The selected clips that have a picture on a picture track (not their split-off sound)."""
+        return [c for c in self.timeline.selected_clips() if c["kind"] == "media"
+                and self.project.find(c["id"])[0] in model.PICTURE_TRACKS]
+
+    def _each_picture(self, label, fn):
+        sel = self.picture_clips()
+        if not sel:
+            self.notice("Select a picture or video clip on the timeline first.")
+            return None
+        with self.project.batch(label):
+            for c in sel:
+                self.edit(lambda p, c=c: fn(p, c))
+        return sel
+
+    def cmd_inset(self, where):
+        """Inset (picture in picture): "x:y" puts the selected clips in that place, "off" makes
+        them fill the frame again."""
+        if where == "off":
+            return self._each_picture("Full Frame", lambda p, c: p.set(c["id"], label="Full Frame", inset=None))
+        x, _, y = where.partition(":")
+        x, y = max(0.0, min(1.0, float(x))), max(0.0, min(1.0, float(y)))
+        return self._each_picture("Inset", lambda p, c: p.set(
+            c["id"], label="Inset", inset=dict(model.inset_of(c) or model.DEFAULT_INSET, x=x, y=y)))
+
+    def cmd_inset_size(self, v):
+        v = max(0.05, min(1.0, float(v)))
+        return self._each_picture("Inset Size", lambda p, c: p.set(
+            c["id"], label="Inset Size", inset=dict(model.inset_of(c) or model.DEFAULT_INSET, size=v)))
+
+    def cmd_inset_border(self, n):
+        n = max(0, min(3, int(n)))
+        return self._each_picture("Inset Border", lambda p, c: p.set(
+            c["id"], label="Inset Border", inset=dict(model.inset_of(c) or model.DEFAULT_INSET, border=n)))
+
+    def cmd_swap_inset(self):
+        sel = self.picture_clips()
+        if not sel:
+            self.notice("Select the inset, or the picture under it, first.")
+            return None
+        got = self.edit(lambda p: p.swap_inset(sel[0]["id"]))
+        if got:
+            self.timeline.select([got[0]["id"], got[1]["id"]])
+            self.notice("“%s” is the full picture now, and “%s” the inset." % (got[0]["name"], got[1]["name"]))
+        return got
+
+    def cmd_hide_picture(self):
+        sel = self.picture_clips()
+        if not sel:
+            self.notice("Select a picture or video clip on the timeline first.")
+            return None
+        on = not all(c.get("hidden") for c in sel)
+        with self.project.batch("Hide Picture" if on else "Show Picture"):
+            for c in sel:
+                self.edit(lambda p, c=c: p.set(c["id"], label="Hide Picture", hidden=on))
+        self._update_states()
+        self.notice(("%s hidden: the film shows what is under it." if on else "%s showing again.")
+                    % ("“%s”" % sel[0]["name"] if len(sel) == 1 else "%d pictures" % len(sel)))
+        return on
+
+    def cmd_framing(self, how):
+        how = "fill" if how == "fill" else "fit"
+        return self._each_picture("Fit or Fill", lambda p, c: p.set(c["id"], label="Fit or Fill", framing=how))
 
     def cmd_fps(self, f):
         self.edit(lambda p: p.set_size(p.width, p.height, int(f)))
@@ -2354,7 +2620,7 @@ class FullPreview(Gtk.Window):
             return
         win.full = None
         win._detach_preview_widget()
-        win.preview_frame.add(win.preview_widget)
+        win.preview_holder.add(win.preview_widget)
         win.preview_widget.show()
         self.destroy()
         win.present()
@@ -2382,7 +2648,12 @@ class RecordBar(Gtk.Window):
         cancel.connect("clicked", lambda *_: self.cancel())
         box.pack_start(stop, False, False, 0)
         box.pack_start(cancel, False, False, 0)
-        self.add(box)
+        # the live camera (R10-03), shown once the recording has made it
+        self.outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.outer.pack_start(box, False, False, 0)
+        self.view = None
+        rec.on_view = self.show_view
+        self.add(self.outer)
         self.connect("delete-event", lambda *_: (self.stop(), True)[1])
         self._timer = GLib.timeout_add(250, self._tick)
         self.show_all()
@@ -2391,6 +2662,15 @@ class RecordBar(Gtk.Window):
         if self.rec.started is not None:
             self.label.set_text("Recording %s" % model.fmt_time(self.rec.elapsed()))
         return True
+
+    def show_view(self, w):
+        """The live camera, under the time and the buttons."""
+        if self.view is not None or w.get_parent() is not None:
+            return
+        self.view = w
+        w.set_size_request(320, 180)
+        self.outer.pack_start(w, True, True, 0)
+        w.show()
 
     def stop(self):
         self.label.set_text("Finishing…")

@@ -12,13 +12,13 @@ HEAD = 96            # track names on the left
 RULER = 26
 MARKER_W = 9      # the marker flag on the ruler (R4-05)
 MARKER_H = 11
-HEIGHTS = {"titles": 40, "video": 64, "audio": 46, "music": 46}
+HEIGHTS = {"titles": 40, "overlay": 48, "video": 64, "audio": 46, "music": 46}
 EDGE = 6             # px at a clip's ends that trim instead of move
 GRAB = 5             # px either side of the playhead that grab it, over anything underneath
 EDGE_SCROLL = 56     # px at the ends of the view where a drag carries the view along (R5-01)
 SCROLL_RATE = 460    # px a second the view travels while a drag sits right at the edge
 SNAP_PX = 8
-COLORS = {"titles": (0.48, 0.36, 0.66), "video": (0.22, 0.36, 0.60), "audio": (0.24, 0.55, 0.36),
+COLORS = {"titles": (0.48, 0.36, 0.66), "overlay": (0.30, 0.42, 0.70), "video": (0.22, 0.36, 0.60), "audio": (0.24, 0.55, 0.36),
           "music": (0.18, 0.52, 0.54)}
 
 
@@ -380,7 +380,7 @@ class Timeline(Gtk.Box):
         cr.set_source_rgb(r, g, b)
         cr.rectangle(x0 + 0.5, y + 3, max(1, x1 - x0 - 1), h - 6)
         cr.fill()
-        if track == "video" and h > 40:
+        if track in ("video", "overlay") and h > 40:
             pb = self._thumb(c)
             if pb is not None and x1 - x0 > 30:
                 th = h - 10
@@ -409,7 +409,18 @@ class Timeline(Gtk.Box):
             label += "  (muted)"
         if c.get("music_bed"):
             label += "  ♪ bed"
+        from .model import inset_of
+        ins = inset_of(c) if track in ("video", "overlay", "titles") and c["kind"] == "media" else None
+        if ins is not None:
+            label += "  inset %d%%" % round(ins["size"] * 100)      # picture in picture (R10-02)
+        if c.get("hidden"):
+            label += "  (hidden)"
         self._text(cr, max(tx, HEAD + 3), y + 6, label, 8, True, width=max(10, x1 - max(tx, HEAD + 3) - 4))
+        if c.get("hidden"):
+            # a hidden picture: greyed over, so the gap it leaves in the film shows (R10-04)
+            cr.set_source_rgba(0.5, 0.5, 0.5, 0.55)
+            cr.rectangle(x0 + 0.5, y + 3, max(1, x1 - x0 - 1), h - 6)
+            cr.fill()
         # fades
         cr.set_source_rgba(0, 0, 0, 0.35)
         if c.get("fade_in", 0) > 0:

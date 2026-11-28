@@ -266,7 +266,7 @@ class ClipSettings(Gtk.Box):
         self._row(box, "Fade out (s)", self._spin("fade_out", 0, 30, 0.25, c.get("fade_out", 0),
                                                   lambda v: self._set("Fade Out", fade_out=v), 2))
         # ---- picture (R3-03)
-        if track in ("video", "titles") and c["kind"] == "media" and m is not None:
+        if track in model.PICTURE_TRACKS and c["kind"] == "media" and m is not None:
             col = c.get("color") or {}
             self._section(box, "Colour")
             self._row(box, "Brightness", self._scale("brightness", -1, 1, 0.05, col.get("brightness", 0.0),
@@ -278,7 +278,16 @@ class ClipSettings(Gtk.Box):
             self._row(box, "Saturation", self._scale("saturation", 0, 2, 0.05, col.get("saturation", 1.0),
                                                      lambda v: "%.0f%%" % (v * 100),
                                                      lambda v: self._set("Saturation", color={"saturation": v})))
+            self._build_inset(box, c, track)
             self._section(box, "Picture")
+            hide = Gtk.CheckButton(label="Hide this picture (its sound still plays)")
+            hide.set_active(bool(c.get("hidden")))
+            hide.connect("toggled", lambda b: self._quiet or self._set("Hide Picture", hidden=b.get_active()))
+            self.controls["hidden"] = hide
+            box.pack_start(hide, False, False, 0)
+            self._row(box, "Shape", self._combo("framing", ["Fit: show it whole", "Fill: cover the frame"],
+                                                1 if c.get("framing") == "fill" else 0,
+                                                lambda i: self._set("Fit or Fill", framing="fill" if i else "fit")))
             self._row(box, "Zoom", self._scale("zoom", 100, 300, 5, c.get("zoom", 1.0) * 100, lambda v: "%d%%" % v,
                                                lambda v: self._set("Zoom", zoom=v / 100.0)))
             pz = [i for i, (_l, k) in enumerate(PANZOOM) if k == c.get("panzoom")]
@@ -352,7 +361,7 @@ class ClipSettings(Gtk.Box):
                 self.controls["steady_ready"] = ready
                 box.pack_start(ready, False, False, 0)
         # ---- transition into the clip
-        if track in ("video", "titles") and p.neighbours(c["id"])[0] is not None:
+        if track in model.PICTURE_TRACKS and p.neighbours(c["id"])[0] is not None:
             self._section(box, "Transition from the clip before")
             keys = [None] + [k for k, _n in TRANSITIONS]
             names = ["None"] + [n for _k, n in TRANSITIONS]
@@ -364,6 +373,52 @@ class ClipSettings(Gtk.Box):
                                                       tr["duration"] if tr else 1.0,
                                                       lambda v: self.win.run("transition-duration:%g" % v), 2))
         self._update_values(c)
+
+    # ---- picture in picture (R10-02)
+    def _build_inset(self, box, c, track):
+        p = self.win.project
+        ins = model.inset_of(c)
+        self._section(box, "Picture in picture")
+        on = Gtk.CheckButton(label="Show it as an inset")
+        on.set_active(ins is not None)
+        on.connect("toggled", lambda b: self._quiet or self._set(
+            "Inset" if b.get_active() else "Full Frame", inset=dict(model.DEFAULT_INSET) if b.get_active() else None))
+        self.controls["inset"] = on
+        box.pack_start(on, False, False, 0)
+        cur = ins or model.DEFAULT_INSET
+        names = [n for n, _x, _y in model.INSET_CORNERS] + ["Where it was dragged"]
+        here = [i for i, (_n, x, y) in enumerate(model.INSET_CORNERS)
+                if abs(x - cur["x"]) < 1e-3 and abs(y - cur["y"]) < 1e-3]
+        self._row(box, "Where", self._combo("inset_corner", names, here[0] if here else len(names) - 1,
+                                            lambda i: i < len(model.INSET_CORNERS) and self._set_inset(
+                                                x=model.INSET_CORNERS[i][1], y=model.INSET_CORNERS[i][2])))
+        self._row(box, "Size", self._scale("inset_size", 5, 100, 1, cur["size"] * 100, lambda v: "%d%%" % v,
+                                           lambda v: self._set_inset(size=round(v) / 100.0)))
+        self._row(box, "Across", self._scale("inset_x", 0, 100, 1, cur["x"] * 100, lambda v: "%d%%" % v,
+                                             lambda v: self._set_inset(x=round(v) / 100.0)))
+        self._row(box, "Down", self._scale("inset_y", 0, 100, 1, cur["y"] * 100, lambda v: "%d%%" % v,
+                                           lambda v: self._set_inset(y=round(v) / 100.0)))
+        self._row(box, "Border", self._combo("inset_border", ["None", "Thin", "Medium", "Thick"], cur["border"],
+                                             lambda i: self._set_inset(border=i)))
+        for k in ("inset_corner", "inset_size", "inset_x", "inset_y", "inset_border"):
+            self.controls[k].set_sensitive(ins is not None)
+        if p.inset_partner(c["id"]) is not None:
+            sw = Gtk.Button(label="Swap with the picture %s" % ("under it" if track == "overlay" else "over it"))
+            sw.set_tooltip_text("The inset becomes the full picture, and the full picture the inset")
+            sw.connect("clicked", lambda _b: self.win.run("swap-inset"))
+            self.controls["swap"] = sw
+            box.pack_start(sw, False, False, 0)
+        hint = Gtk.Label(xalign=0, label="Drag the inset in the preview to move it, and its corner to size it.")
+        hint.set_line_wrap(True)
+        hint.set_max_width_chars(30)
+        hint.get_style_context().add_class("reel-hint")
+        box.pack_start(hint, False, False, 0)
+
+    def _set_inset(self, **vals):
+        c = self.win.project.clip(self.cid)
+        if c is None:
+            return
+        self._set("Inset", inset=dict(model.inset_of(c) or model.DEFAULT_INSET, **vals))
 
     def _set_kf(self, i, v):
         c = self.win.project.clip(self.cid)
@@ -404,6 +459,35 @@ class ClipSettings(Gtk.Box):
             w = self.controls.get("zoom")
             if w is not None:
                 w.set_value(c.get("zoom", 1.0) * 100)
+            ins = model.inset_of(c)
+            w = self.controls.get("inset")
+            if w is not None:
+                w.set_active(ins is not None)
+                for k in ("inset_corner", "inset_size", "inset_x", "inset_y", "inset_border"):
+                    if k in self.controls:
+                        self.controls[k].set_sensitive(ins is not None)
+                cur = ins or model.DEFAULT_INSET
+                for k, v in (("inset_size", cur["size"]), ("inset_x", cur["x"]), ("inset_y", cur["y"])):
+                    sc = self.controls.get(k)
+                    if sc is not None and abs(sc.get_value() - v * 100) > 0.5:
+                        sc.set_value(v * 100)
+                cb = self.controls.get("inset_corner")
+                if cb is not None:
+                    here = [i for i, (_n, x, y) in enumerate(model.INSET_CORNERS)
+                            if abs(x - cur["x"]) < 1e-3 and abs(y - cur["y"]) < 1e-3]
+                    cb.set_active(here[0] if here else len(model.INSET_CORNERS))
+                cb = self.controls.get("inset_border")
+                if cb is not None:
+                    cb.set_active(cur["border"])
+                for k in ("zoom", "panzoom"):
+                    if k in self.controls:
+                        self.controls[k].set_sensitive(ins is None)
+            w = self.controls.get("hidden")
+            if w is not None:
+                w.set_active(bool(c.get("hidden")))
+            w = self.controls.get("framing")
+            if w is not None:
+                w.set_active(1 if c.get("framing") == "fill" else 0)
             col = c.get("color") or {}
             for k, d in (("brightness", 0.0), ("contrast", 1.0), ("saturation", 1.0)):
                 w = self.controls.get(k)

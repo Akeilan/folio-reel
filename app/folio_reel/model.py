@@ -3,11 +3,13 @@
 Times are seconds (floats). Every edit goes through Project's methods, which keep the tracks in
 order and record undo steps.
 
-  Tracks (top to bottom in the picture):  titles (overlay), video, audio, music
+  Tracks (top to bottom in the picture):  titles, overlay, video, audio, music. Titles and Overlay
+  are drawn over Video; a clip on Overlay is an inset (picture in picture) unless made full frame.
   A clip:  {"id", "kind": media|title|lower-third|caption, "media": uri, "name", "start",
             "inpoint", "duration" (on the timeline), "speed", "volume", "fade_in", "fade_out",
             "color": {brightness, contrast, saturation, hue}, "crop": {l, r, t, b} (fractions),
             "zoom", "panzoom": None|"in"|"out"|"left"|"right", "transition": None|{type, duration},
+            "framing": "fit"|"fill", "inset": None|{size, x, y, border},
             "music_bed", "keyframes": [[t, level], ...], text, font, text_color, bg_color, ...}
 """
 import copy
@@ -15,8 +17,17 @@ import json
 import os
 import time
 
-TRACKS = ["titles", "video", "audio", "music"]
-TRACK_NAMES = {"titles": "Titles", "video": "Video", "audio": "Audio", "music": "Music"}
+TRACKS = ["titles", "overlay", "video", "audio", "music"]
+TRACK_NAMES = {"titles": "Titles", "overlay": "Overlay", "video": "Video", "audio": "Audio", "music": "Music"}
+PICTURE_TRACKS = ("titles", "overlay", "video")
+# picture in picture (R10-02): size is the share of the frame the inset may fill, x and y where it
+# sits in the room left (0 left/top, 1 right/bottom), border 0 none to 3 thick
+DEFAULT_INSET = {"size": 0.3, "x": 1.0, "y": 1.0, "border": 0}
+INSET_CORNERS = [("Top left", 0.0, 0.0), ("Top right", 1.0, 0.0), ("Bottom left", 0.0, 1.0),
+                 ("Bottom right", 1.0, 1.0), ("Middle", 0.5, 0.5)]
+# the project's shape (R10-01): name, width part, height part
+SHAPES = [("Widescreen 16:9", 16, 9), ("Portrait 9:16", 9, 16), ("Square 1:1", 1, 1), ("Standard 4:3", 4, 3),
+          ("Portrait 4:5", 4, 5), ("Photo 3:2", 3, 2), ("Cinema 21:9", 21, 9)]
 IMAGE_SECONDS = 5.0
 TITLE_SECONDS = 4.0
 TRANSITIONS = [("crossfade", "Crossfade"), ("dip-black", "Fade to Black"), ("wipe-right", "Wipe Right"),
@@ -53,7 +64,47 @@ def clip_defaults():
             "chroma": False, "chroma_color": "green", "chroma_tolerance": 20.0,
             "chroma_softness": 2.0, "chroma_edges": 100, "chroma_spill": 0.0,
             "steady": False, "steady_amount": 5, "lens": 0.0,
+            "framing": "fit", "inset": None, "hidden": False,
             "sound_elsewhere": False}       # its own sound is a clip on a sound track (R5-05)
+
+
+def shape_size(rw, rh, short=1080):
+    """The frame size for a shape rw:rh (any positive numbers: 2.39:1 works), with its short side
+    `short` pixels and both sides even (H.264 wants even sizes)."""
+    rw, rh = float(rw), float(rh)
+    if not (rw > 0 and rh > 0) or max(rw / rh, rh / rw) > 4.0:
+        raise EditError("A shape can be up to four times as wide as it is high, or as high as it is wide.")
+    if rw >= rh:
+        return (int(round(short * rw / rh / 2.0)) * 2, int(short) // 2 * 2)
+    return (int(short) // 2 * 2, int(round(short * rh / rw / 2.0)) * 2)
+
+
+def shape_name(width, height):
+    """'16:9', '21:9', '2.39:1': the shape of a frame size, as a ratio of small numbers."""
+    from math import gcd
+    w, h = int(width), int(height)
+    for name, a, b in SHAPES:
+        if abs(w * b - h * a) <= max(a, b) * 2:
+            return "%d:%d" % (a, b)
+    g = gcd(w, h) or 1
+    if w // g <= 32 and h // g <= 32:
+        return "%d:%d" % (w // g, h // g)
+    return ("%.2f:1" % (w / float(h))) if w >= h else ("1:%.2f" % (h / float(w)))
+
+
+def inset_of(c):
+    """A clip's inset, made safe (each number in its range), or None when it fills the frame."""
+    i = c.get("inset")
+    if not isinstance(i, dict):
+        return None
+    def num(k, lo, hi, d):
+        try:
+            v = float(i.get(k, d))
+        except (TypeError, ValueError):
+            v = d
+        return max(lo, min(hi, v if v == v else d))
+    return {"size": num("size", 0.05, 1.0, DEFAULT_INSET["size"]), "x": num("x", 0.0, 1.0, 1.0),
+            "y": num("y", 0.0, 1.0, 1.0), "border": int(num("border", 0, 3, 0))}
 
 
 def end_of(c):
@@ -262,7 +313,7 @@ class Project:
         """[(from, to)] of the film that has something to look at: a clip on the Video or Titles
         track that is not itself invisible. Overlapping clips are merged into one span (R5-02)."""
         spans = []
-        for name in ("video", "titles"):
+        for name in PICTURE_TRACKS:
             for c in self.track(name):
                 if self.clip_shows_nothing(c):
                     continue
@@ -423,7 +474,7 @@ class Project:
             c["start"] = max(0.0, c["start"] + delta)
         for t in TRACKS:
             self._sort(t)
-        for t in ("video", "titles"):
+        for t in PICTURE_TRACKS:
             self._settle(t)
         self._changed()
         return delta
@@ -641,7 +692,7 @@ class Project:
     def _overlap_in(self, track, c):
         """How far a clip reaches back over the one before it by its own transition."""
         tr = c.get("transition")
-        if not tr or tr.get("type") == "dip-black" or track not in ("video", "titles"):
+        if not tr or tr.get("type") == "dip-black" or track not in PICTURE_TRACKS:
             return 0.0
         return float(tr.get("duration", 0.0))
 
@@ -650,7 +701,7 @@ class Project:
         to, and no two clips overlap without one (R9-13). A transition whose clips have come apart,
         or whose clip is now first on the track, is taken off; an overlap that is too deep or has
         no transition is undone by moving the later clips along."""
-        if track not in ("video", "titles"):
+        if track not in PICTURE_TRACKS:
             return
         lst = self.data["tracks"][track]
         self._sort(track)
@@ -701,14 +752,20 @@ class Project:
         if isinstance(source, dict):
             if track == "titles" and not (source.get("has_video") or source.get("is_image")):
                 raise EditError("The Titles track is for pictures, video and titles.")
+            if track == "overlay" and not (source.get("has_video") or source.get("is_image")):
+                raise EditError("The Overlay track is for pictures and video.")
             if track in ("audio", "music") and not source.get("has_audio"):
                 raise EditError("“%s” has no sound to put on the %s track." % (source["name"], TRACK_NAMES[track]))
         self.checkpoint("Add Clip")
         if isinstance(source, dict):
             c = self._media_clip(source)
         else:
+            if track != "titles":
+                raise EditError("Titles go on the Titles track.")
             c = self._text_clip(source, text or {"title": "Title", "lower-third": "Name\nRole",
                                                   "caption": "Caption"}.get(source, ""))
+        if track == "overlay" and c["kind"] == "media" and c.get("inset") is None:
+            c["inset"] = dict(DEFAULT_INSET)         # on the Overlay track a picture starts as an inset
         self._place_clip(track, c, at, insert)
         self._changed()
         return c
@@ -739,7 +796,7 @@ class Project:
         The pair is only made when the sound can go at exactly the picture's time — sound that
         landed anywhere else would be out of step, which is the whole thing this avoids. Returns
         (picture, sound), with sound None when it stayed with the picture."""
-        if track not in ("video", "titles"):
+        if track not in PICTURE_TRACKS:
             raise EditError("there's no %s track for pictures" % track)
         if not (m.get("has_video") and m.get("has_audio")) or m.get("is_image"):
             return (self.add_clip(track, m, at=at, insert=insert), None)
@@ -762,6 +819,52 @@ class Project:
         snd["group"] = gid
         self._changed()
         return (pic, snd)
+
+    def inset_partner(self, cid):
+        """The clip a picture swaps places with (R10-04): on the other of Video and Overlay, the one
+        sharing the most time with it, its own group's first (a screen and camera recording)."""
+        track, c = self.find(cid)
+        if c is None or track not in ("video", "overlay") or c["kind"] != "media":
+            return None
+        other = "overlay" if track == "video" else "video"
+        best, score = None, None
+        for o in self.data["tracks"][other]:
+            if o["kind"] != "media":
+                continue
+            share = min(end_of(o), end_of(c)) - max(o["start"], c["start"])
+            if share <= EPS:
+                continue
+            key = (bool(c.get("group")) and o.get("group") == c.get("group"), share)
+            if score is None or key > score:
+                best, score = o, key
+        return best
+
+    def swap_inset(self, cid):
+        """Picture in picture the other way round: the inset becomes the full picture and the full
+        picture the inset, keeping the inset's size, corner and border. Returns (now full, now inset)."""
+        track, c = self.find(cid)
+        o = self.inset_partner(cid)
+        if o is None:
+            raise EditError("Swap needs two pictures at the same time, one on the Video track and one on Overlay.")
+        small, big = (c, o) if track == "overlay" else (o, c)
+        for x, dest in ((small, "video"), (big, "overlay")):
+            gone = small if x is big else big
+            for y in self.data["tracks"][dest]:
+                if y is not gone and y["start"] < end_of(x) - EPS and end_of(y) > x["start"] + EPS:
+                    raise EditError("“%s” would land on “%s” on the %s track. Make room there first."
+                                    % (x["name"], y["name"], TRACK_NAMES[dest]))
+        self.checkpoint("Swap Picture in Picture")
+        inset = inset_of(small) or dict(DEFAULT_INSET)
+        self.data["tracks"]["overlay"].remove(small)
+        self.data["tracks"]["video"].remove(big)
+        small["inset"], big["inset"] = None, inset
+        small["transition"] = big["transition"] = None
+        self.data["tracks"]["video"].append(small)
+        self.data["tracks"]["overlay"].append(big)
+        for t in ("video", "overlay"):
+            self._settle(t)
+        self._changed()
+        return small, big
 
     def sound_partner(self, cid):
         """The sound clip that carries this picture clip's own sound, or None. The two know each
@@ -827,7 +930,7 @@ class Project:
         it, at the same time and for the same length (R5-05)."""
         tol = (1.0 / max(1, self.fps)) if tolerance is None else tolerance
         out = []
-        for name in ("video", "titles"):
+        for name in PICTURE_TRACKS:
             for c in self.track(name):
                 snd = self.sound_partner(c["id"])
                 if snd is None:
@@ -878,7 +981,7 @@ class Project:
 
     def _in_transition(self, track, c, t):
         """True where time t falls inside a transition into or out of clip c (R9-13)."""
-        if track not in ("video", "titles"):
+        if track not in PICTURE_TRACKS:
             return False
         d = self._overlap_in(track, c)
         if d and t < c["start"] + d - EPS:
@@ -986,7 +1089,7 @@ class Project:
                 room = self._room(tracks, at)
                 self._ripple(tracks, -min(length, room), at)
                 self.ripple_short = max(self.ripple_short, length - min(length, room))
-        for t in ("video", "titles"):
+        for t in PICTURE_TRACKS:
             self._settle(t)
         self._changed()
 
@@ -1027,7 +1130,7 @@ class Project:
             c["start"] = max(0.0, c["start"] + delta)
         for t in TRACKS:
             self._sort(t)
-        for t in ("video", "titles"):
+        for t in PICTURE_TRACKS:
             self._settle(t)
         self._changed()
         return delta
@@ -1051,7 +1154,7 @@ class Project:
                 m = self.media_by_uri(c["media"])
                 if track in ("audio", "music") and not m.get("has_audio"):
                     raise EditError("That clip has no sound.")
-                if track in ("video", "titles") and not (m.get("has_video") or m.get("is_image")):
+                if track in PICTURE_TRACKS and not (m.get("has_video") or m.get("is_image")):
                     raise EditError("That clip has no picture.")
         self.checkpoint("Move")
         start = max(0.0, start)
@@ -1064,6 +1167,8 @@ class Project:
                 start = min(moved, key=lambda s: abs(s - start))
         self.data["tracks"][old_track].remove(c)
         c["transition"] = None
+        if track == "overlay" and old_track != "overlay" and c["kind"] == "media" and c.get("inset") is None:
+            c["inset"] = dict(DEFAULT_INSET)
         lst = self.data["tracks"][track]
         # the nearest free place: where it was dropped, else just after or before what's there
         def free(at):
@@ -1156,7 +1261,7 @@ class Project:
         for m in together:
             mp, mn = self.neighbours(m["id"])
             self._trim_one(m["id"], m, edge, got["start"] if edge == "start" else end_of(got), mp, mn)
-        for t in ("video", "titles"):
+        for t in PICTURE_TRACKS:
             self._settle(t)
         self._changed()
         return got
@@ -1273,7 +1378,7 @@ class Project:
         prev = self.neighbours(cid)[0] if c else None
         if c is None or prev is None:
             raise EditError("A transition goes between two clips: pick the second one.")
-        if track not in ("video", "titles"):
+        if track not in PICTURE_TRACKS:
             raise EditError("Transitions are for the Video and Titles tracks; on sound, use fades.")
         self.checkpoint("Transition")
         old = c.get("transition")
@@ -1310,7 +1415,7 @@ class Project:
         # A picture's own sound, which sits there too since R5-05, is not: counting it kept the
         # music down for the whole film (R9-28).
         own = set()
-        for name in ("video", "titles"):
+        for name in PICTURE_TRACKS:
             for pic in self.data["tracks"][name]:
                 snd = self.sound_partner(pic["id"]) if pic.get("sound_elsewhere") else None
                 if snd is not None:
@@ -1469,6 +1574,10 @@ def check_project(data):
                 continue
             if kind == "media" and not isinstance(c.get("media"), str):
                 continue
+            if c.get("inset") is not None:
+                c["inset"] = inset_of(c)
+            if c.get("framing") not in (None, "fit", "fill"):
+                c["framing"] = "fit"
             cid = c.get("id")
             if not isinstance(cid, int) or cid in seen:
                 cid = None

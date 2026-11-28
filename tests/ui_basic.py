@@ -196,7 +196,7 @@ try:
     check(win.full is not None and win.preview_widget.get_parent() is win.full.frame, "Full Screen: the preview fills the screen")
     key("Escape", w=win.full)
     pump(0.3)
-    check(win.full is None and win.preview_widget.get_parent() is win.preview_frame, "Esc comes back")
+    check(win.full is None and win.preview_widget.get_parent() is win.preview_holder, "Esc comes back")
 
     # ---------------------------------------------------------------- transitions and effects (R3-03)
     red, blue = clips("video")

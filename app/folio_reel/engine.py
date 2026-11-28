@@ -1030,28 +1030,70 @@ def shown_size(media):
     return (mw, mh)
 
 
-def fitted(media, c, width, height):
-    """(w, h) of the clip's picture fitted whole into the frame, keeping its own shape: what is
-    left after the crop, at the width its pixels are meant to be shown (R9-17, R9-20). None when
-    the media's size isn't known."""
+def picture_size(media, c):
+    """(w, h) of what the clip shows: the picture after its crop, at the width its pixels are meant
+    to be shown and turned upright. None when the media's size isn't known."""
     mw, mh = float((media or {}).get("width") or 0), float((media or {}).get("height") or 0)
     if mw <= 0 or mh <= 0:
         return None
     l, r, t, b = crop_of(c)
     sw, sh = shown_size(media)
-    dw = sw * (1.0 - l - r)
-    dh = sh * (1.0 - t - b)
-    k = min(width / dw, height / dh)
+    return (sw * (1.0 - l - r), sh * (1.0 - t - b))
+
+
+def fitted(media, c, width, height):
+    """(w, h) of the clip's picture in the frame, keeping its own shape (R9-17, R9-20): fitted
+    whole, or with framing "fill" (R10-01) covering the frame, its overhang cut off at the edges.
+    None when the media's size isn't known."""
+    ps = picture_size(media, c)
+    if ps is None:
+        return None
+    dw, dh = ps
+    pick = max if c.get("framing") == "fill" else min
+    k = pick(width / dw, height / dh)
     return (dw * k, dh * k)
 
 
+INSET_BORDERS = {0: 0.0, 1: 0.004, 2: 0.008, 3: 0.014}      # of the frame's short side
+
+
+def inset_rect(media, c, width, height):
+    """(x, y, w, h, border) of an inset clip in the frame (R10-02), border in the picture's own
+    pixels; None when the clip fills the frame or its size isn't known. The inset keeps the
+    picture's shape inside a box `size` of the frame each way, and sits at x, y in the room
+    left inside a margin."""
+    ins = model.inset_of(c)
+    ps = picture_size(media, c) if c["kind"] == "media" else None
+    if ins is None or ps is None:
+        return None
+    dw, dh = ps
+    k = min(ins["size"] * width / dw, ins["size"] * height / dh)
+    out_b = INSET_BORDERS.get(ins["border"], 0.0) * min(width, height)
+    b = 0
+    if out_b > 0:
+        b = max(1, int(round(out_b / k)))
+        k = min(ins["size"] * width / (dw + 2 * b), ins["size"] * height / (dh + 2 * b))
+    w, h = (dw + 2 * b) * k, (dh + 2 * b) * k
+    m = 0.03 * min(width, height) if ins["size"] < 0.999 else 0.0
+    x = m + (width - 2 * m - w) * ins["x"]
+    y = m + (height - 2 * m - h) * ins["y"]
+    return (int(round(x)), int(round(y)), max(2, int(round(w))), max(2, int(round(h))), b)
+
+
 def _place(project, c, vs, width, height, media=None):
-    """Zoom, crop and pan-and-zoom (R3-03) through the picture's position and size."""
+    """Zoom, crop and pan-and-zoom (R3-03) through the picture's position and size; an inset
+    (R10-02) has its own place and size, and no zoom."""
+    ins = inset_rect(media, c, width, height) if c["kind"] == "media" else None
+    if ins is not None:
+        for prop, v in zip(("posx", "posy", "width", "height"), ins[:4]):
+            vs.set_child_property(prop, v)
+        return
     z = max(1.0, float(c.get("zoom", 1.0)))
     pz = c.get("panzoom")
     fit = fitted(media, c, width, height) if c["kind"] == "media" else None
     shaped = fit is not None and (any(crop_of(c)) or abs(float(media.get("par") or 1.0) - 1.0) > 1e-3
-                                  or (media.get("upright") is False and media.get("turn") in (90, 270)))
+                                  or (media.get("upright") is False and media.get("turn") in (90, 270))
+                                  or c.get("framing") == "fill")
     if z == 1.0 and not pz and not shaped:
         return
     # the box the picture is drawn in is the picture's own shape: handed the frame's shape, a photo
@@ -1176,9 +1218,9 @@ def build(project, tl, width=None, height=None, proxies=False, preview=False):
     # the outgoing picture). Wipes stay on one layer, where GES draws them where clips overlap.
     layers = {}
     for name in model.TRACKS:          # first track = top layer
-        layers[name] = [tl.append_layer() for _ in range(2 if name in ("video", "titles") else 1)]
+        layers[name] = [tl.append_layer() for _ in range(2 if name in model.PICTURE_TRACKS else 1)]
         for layer in layers[name]:
-            layer.set_auto_transition(name in ("video", "titles"))
+            layer.set_auto_transition(name in model.PICTURE_TRACKS)
     made = {}
     build.bad = []          # names of clips left out because their file couldn't be read (R9-03)
     for name in model.TRACKS:
@@ -1188,7 +1230,7 @@ def build(project, tl, width=None, height=None, proxies=False, preview=False):
             e = extra.setdefault(c["id"], {"alpha_in": 0.0, "alpha_out": 0.0, "gain_in": 0.0, "gain_out": 0.0})
             s = slot[prev["id"]] if prev else 0
             tr = c.get("transition")
-            if tr and prev is not None and name in ("video", "titles"):
+            if tr and prev is not None and name in model.PICTURE_TRACKS:
                 d, pe = tr["duration"], extra[prev["id"]]
                 if tr["type"] == "dip-black":
                     e["alpha_in"] = max(e["alpha_in"], d / 2)
@@ -1274,6 +1316,11 @@ def _add(project, layer, track, c, width, height, ex, proxies=False, preview=Fal
                 pw, ph = proxy_size(media)
                 media = dict(media, width=pw, height=ph, upright=False)
         a = asset(uri)
+        if track in model.PICTURE_TRACKS and c.get("hidden"):
+            # a hidden picture (R10-04) is left out; its sound, if it has its own, still plays
+            if not media.get("has_audio") or c.get("sound_elsewhere") or media.get("is_image"):
+                return None
+            track = "audio"
         if track in ("audio", "music"):
             types = GES.TrackType.AUDIO
         elif c.get("sound_elsewhere"):
@@ -1293,7 +1340,7 @@ def _add(project, layer, track, c, width, height, ex, proxies=False, preview=Fal
         # A film whose sound stays with its picture still gets its sound from the lossless copy,
         # as a sound-only clip beside the picture, so its cuts are clean too (R9-11).
         apart = None
-        if (fixed is None and track in ("video", "titles") and types == GES.TrackType.UNKNOWN
+        if (fixed is None and track in model.PICTURE_TRACKS and types == GES.TrackType.UNKNOWN
                 and media.get("has_video") and wants_sound_copy(media) and abs(sp - 1.0) < 1e-6):
             sc = sound_copy(c["media"])
             if sc is not None:
@@ -1305,12 +1352,18 @@ def _add(project, layer, track, c, width, height, ex, proxies=False, preview=Fal
         if apart is not None:
             sound_of = layer.add_asset(asset(apart), ns(c["start"]), ns(inpoint), ns(span), GES.TrackType.AUDIO) or clip
         if abs(sp - 1.0) > 1e-6:
-            if media.get("has_video") and track in ("video", "titles"):
+            if media.get("has_video") and track in model.PICTURE_TRACKS:
                 clip.add(GES.Effect.new("videorate rate=%f" % sp))
             if media.get("has_audio"):
                 clip.add(GES.Effect.new(speed_filter(sp)))
             clip.set_duration(ns(c["duration"]))
-        if track in ("video", "titles"):
+        if track in model.PICTURE_TRACKS:
+            ir = inset_rect(media, c, width, height)
+            if ir is not None and ir[4] > 0:
+                # the inset's border (R10-02): added first, so it frames the picture after its
+                # crop and key
+                b = ir[4]
+                clip.add(GES.Effect.new("videobox left=%d right=%d top=%d bottom=%d fill=white" % (-b, -b, -b, -b)))
             _effects(project, c, clip, media)
             if media.get("upright") is False and media.get("turn") in (90, 270):
                 # the small copy is stored the way the camera held it and doesn't say which way is

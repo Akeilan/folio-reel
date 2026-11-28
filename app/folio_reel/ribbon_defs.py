@@ -1,7 +1,7 @@
 """Folio Reel's ribbon: Home, Insert, Transitions, Effects, Audio and View, with KeyTips and
 ScreenTips from the suite's shared ribbon code."""
 from . import screentips
-from .model import EXPORT_PRESETS, TRANSITIONS
+from .model import EXPORT_PRESETS, SHAPES, TRANSITIONS
 from .ribbon import CheckControl, Group, MenuButton, RibbonButton, SplitButton, Tab
 
 
@@ -161,6 +161,9 @@ def build_ribbon(win):
     ])
     B.group(t, "Record", [
         B.big("Record Screen", "reel-screen", "record-screen", "RS", tip="Record Screen: record the whole screen into the project"),
+        B.big("Screen and Camera", "reel-screencam", "record-screen-camera", "SC",
+              tip="Screen and Camera: record the screen (or a window) and your webcam at once, in step. "
+                  "The screen goes on the Video track and the camera on Overlay, as an inset"),
         [B.small("Record Window", "reel-window", "record-window", "RW", tip="Record Window: record one window"),
          B.small("Record Camera", "reel-camera", "record-camera", "RC", tip="Record Camera: record from a webcam"),
          B.small("Voice-over", "reel-mic", "record-voice", "RV",
@@ -215,6 +218,23 @@ def build_ribbon(win):
     B.group(t, "Speed", [
         B.big("Speed", "reel-speed", None, "SP", menu=SPEEDS, tip="Speed: slow motion or fast forward"),
     ])
+    B.group(t, "Picture in Picture", [
+        B.big("Inset", "reel-inset", None, "IN",
+              menu=[("Top Left", "inset:0:0"), ("Top Right", "inset:1:0"), ("Bottom Left", "inset:0:1"),
+                    ("Bottom Right", "inset:1:1"), ("Middle", "inset:0.5:0.5"), None,
+                    ("Small (20%)", "inset-size:0.2"), ("Medium (30%)", "inset-size:0.3"),
+                    ("Large (45%)", "inset-size:0.45"), ("Half (50%)", "inset-size:0.5"), None,
+                    ("Full Frame", "inset:off")],
+              tip="Inset: show the selected clip smaller, in a corner of the picture (picture in picture). "
+                  "Drag it in the preview to move it; drag its corner to size it"),
+        [B.small("Swap", "reel-swap", "swap-inset", "SW",
+                 tip="Swap: the inset becomes the full picture and the full picture the inset (Video and Overlay)"),
+         B.small("Hide Picture", "reel-hide", "hide-picture", "HP", state="hidden",
+                 tip="Hide Picture: leave the selected clip's picture out without deleting it; its sound still plays"),
+         B.small("Border", "reel-box", None, "BO",
+                 menu=[("No Border", "inset-border:0"), ("Thin", "inset-border:1"), ("Medium", "inset-border:2"),
+                       ("Thick", "inset-border:3")], tip="Border: a white edge round the inset")],
+    ])
     B.group(t, "Picture", [
         B.big("Pan and Zoom", "reel-panzoom", None, "PZ",
               menu=[("None", "panzoom:none"), ("Zoom In", "panzoom:in"), ("Zoom Out", "panzoom:out"),
@@ -225,6 +245,9 @@ def build_ribbon(win):
                  tip="Zoom: fill more of the frame"),
          B.small("Crop", "crop", "crop", "CP", tip="Crop: cut away the edges of the picture"),
          B.small("Reset Picture", "reel-reset", "picture:reset", "RP", tip="Reset Picture: no zoom, crop or movement")],
+        [B.small("Fit or Fill", "reel-framing", None, "FF",
+                 menu=[("Fit: show it whole", "framing:fit"), ("Fill: cover the frame", "framing:fill")],
+                 tip="Fit or Fill: when a clip isn't the project's shape, show it whole with bars, or fill the frame and cut off what overhangs")],
     ])
     B.group(t, "Fade", [
         [B.small("Fade In", "reel-fadein", None, "FI", menu=[(l, c % "fade-in") for l, c in FADES], tip="Fade In from black"),
@@ -297,8 +320,8 @@ def build_ribbon(win):
     ])
     B.group(t, "Project", [
         B.big("Shape", "reel-aspect", None, "SH",
-              menu=[("Widescreen 16:9", "aspect:16:9"), ("Portrait 9:16", "aspect:9:16"), ("Square 1:1", "aspect:1:1"),
-                    ("Standard 4:3", "aspect:4:3")], tip="Shape of the video"),
+              menu=[(name, "aspect:%d:%d" % (a, b)) for name, a, b in SHAPES] + [None, ("Custom Shape…", "aspect:custom")],
+              tip="Shape of the video: widescreen, portrait, square, or any ratio you give"),
         B.big("Frame Rate", "reel-fps", None, "FR",
               menu=[("24 frames a second", "fps:24"), ("25 frames a second", "fps:25"), ("30 frames a second", "fps:30"),
                     ("60 frames a second", "fps:60")], tip="Frame Rate"),
