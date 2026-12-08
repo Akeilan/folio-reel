@@ -34,7 +34,7 @@ try:
           rec and rec.path)
     check(len(a) == 1 and abs(a[0]["start"] - 1.0) < 0.01, "on the Audio track at the playhead", a)
     check(a and a[0]["duration"] > 1.0, "as long as the recording", a and a[0]["duration"])
-    check(os.path.dirname(rec.path).endswith("Video Editor"), "kept in Videos/Video Editor", rec.path)
+    check(os.path.dirname(rec.path).endswith(os.path.join("Videos", "Recordings")), "kept in Videos/Recordings", rec.path)
     check(mkmedia.loudness(rec.path, 0.5) > 0.05, "with sound in it")
     rec = record("record-screen")
     v = clips("video")
