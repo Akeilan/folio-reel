@@ -1,4 +1,4 @@
-"""Folio Reel's engine: the project model (R3-01, R3-03, R3-05) and the GES timeline it becomes,
+"""Video Editor's engine: the project model (R3-01, R3-03, R3-05) and the GES timeline it becomes,
 checked by rendering and looking at the frames and the sound (R3-03..R3-06)."""
 import copy
 import os
@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 if not os.environ.get("PYTHONPATH"):
     sys.path.insert(0, os.path.join(HERE, "..", "app"))
 import mkmedia  # noqa: E402
-from folio_reel import engine, model  # noqa: E402
+from bpss_video import engine, model  # noqa: E402
 
 N = [0]
 FAILS = []
@@ -293,7 +293,7 @@ pv2.close()
 check(engine.forget_proxies() >= 1, "the small copies can be thrown away")
 
 # ---------------------------------------------------------------- R4-03 subtitles
-from folio_reel import subtitles  # noqa: E402
+from bpss_video import subtitles  # noqa: E402
 
 srt = """1
 00:00:01,000 --> 00:00:03,500
@@ -378,8 +378,8 @@ g = engine.gain_points(r, r.clip(mb["id"]))
 check(engine._piecewise(g, 3.0) < 0.2 and engine._piecewise(g, 1.0) > 0.9, "volume points (keyframes)", g)
 
 # the preview
-os.environ.setdefault("FOLIO_REEL_VIDEOSINK", "fakesink")
-os.environ.setdefault("FOLIO_REEL_AUDIOSINK", "fakesink")
+os.environ.setdefault("BPSS_VIDEO_VIDEOSINK", "fakesink")
+os.environ.setdefault("BPSS_VIDEO_AUDIOSINK", "fakesink")
 pv = engine.Preview(r)
 check(close(pv.duration(), r.duration(), 0.1), "Preview: the timeline's length", (pv.duration(), r.duration()))
 pv.seek(5.0)

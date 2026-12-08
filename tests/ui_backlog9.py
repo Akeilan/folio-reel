@@ -7,9 +7,9 @@ import subprocess
 import tempfile
 import traceback
 
-exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"]),
+exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"]),
                        "uicommon.py")).read())
-from folio_reel import engine, model, recovery, window as _window  # noqa: E402
+from bpss_video import engine, model, recovery, window as _window  # noqa: E402
 
 MSGS = []
 _window.ReelWindow.message = lambda self, *a, **k: MSGS.append(" / ".join(str(x) for x in a[:2]))

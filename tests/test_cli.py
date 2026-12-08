@@ -1,4 +1,4 @@
-"""Rendering without a window (R3-08): raw frames from Folio Show, and a saved project."""
+"""Rendering without a window (R3-08): raw frames from Presentations, and a saved project."""
 import os
 import subprocess
 import sys
@@ -8,8 +8,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import mkmedia  # noqa: E402
 
-APP = os.environ.get("REEL_CMD")          # the installed /usr/bin/folio-reel, or python3 -m folio_reel
-CMD = [APP] if APP else [sys.executable, "-m", "folio_reel"]
+APP = os.environ.get("REEL_CMD")          # the installed /usr/bin/bpss-video, or python3 -m bpss_video
+CMD = [APP] if APP else [sys.executable, "-m", "bpss_video"]
 ENV = dict(os.environ)
 if not APP:
     ENV["PYTHONPATH"] = os.path.join(HERE, "..", "app")
@@ -47,7 +47,7 @@ check(p.returncode == 2 and b"usage" in p.stderr, "a bad size says how to use it
 # a saved project
 M = mkmedia.make(os.path.join(tempfile.gettempdir(), "reel_media"))
 sys.path.insert(0, os.path.join(HERE, "..", "app"))
-from folio_reel import engine, model  # noqa: E402
+from bpss_video import engine, model  # noqa: E402
 pr = model.Project()
 for k in ("red", "blue"):
     pr.add_media(engine.probe(M[k]))
@@ -64,7 +64,7 @@ if os.path.exists(out):
     check(abs(d - 8.0) < 0.3 and size == (1280, 720), "  8 s at 720p", (d, size))
     check(b"100%" in p.stderr, "  with progress")
 p = subprocess.run(CMD + ["--version"], env=ENV, stdout=subprocess.PIPE, timeout=30)
-check(p.stdout.startswith(b"Folio Reel "), "--version", p.stdout)
+check(p.stdout.startswith(b"Video Editor "), "--version", p.stdout)
 print("%d checks, %d failed" % (N[0], len(FAILS)))
 print("all passed" if not FAILS else "FAILED")
 sys.exit(1 if FAILS else 0)

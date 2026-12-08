@@ -1,9 +1,9 @@
 # Recording into the project (R3-07): voice-over, the screen, one window, the camera.
-# The microphone and camera are stand-ins (FOLIO_REEL_AUDIOSRC, FOLIO_REEL_FAKE_CAMERA).
+# The microphone and camera are stand-ins (BPSS_VIDEO_AUDIOSRC, BPSS_VIDEO_FAKE_CAMERA).
 import os
 import traceback
 
-exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"]),
+exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"]),
                        "uicommon.py")).read())
 
 
@@ -34,7 +34,7 @@ try:
           rec and rec.path)
     check(len(a) == 1 and abs(a[0]["start"] - 1.0) < 0.01, "on the Audio track at the playhead", a)
     check(a and a[0]["duration"] > 1.0, "as long as the recording", a and a[0]["duration"])
-    check(os.path.dirname(rec.path).endswith("Folio Reel"), "kept in Videos/Folio Reel", rec.path)
+    check(os.path.dirname(rec.path).endswith("Video Editor"), "kept in Videos/Video Editor", rec.path)
     check(mkmedia.loudness(rec.path, 0.5) > 0.05, "with sound in it")
     rec = record("record-screen")
     v = clips("video")
@@ -42,15 +42,15 @@ try:
           [c["name"] for c in v])
     m = win.project.media_by_uri(v[1]["media"]) if len(v) > 1 else None
     check(m and m["has_video"] and m["width"] >= 1000 and m["duration"] > 1.0, "the whole screen, for as long as it ran", m)
-    from folio_reel import record as rmod
+    from bpss_video import record as rmod
     wins = rmod.x11_windows()
-    check(any("Folio Reel" in t for _x, t in wins), "the windows on the screen are listed", wins)
+    check(any("Video Editor" in t for _x, t in wins), "the windows on the screen are listed", wins)
     rec = record("record-window", pick=True)
     v = clips("video")
     check(rec is not None and v[-1]["name"].startswith("Window Recording"), "Record Window", [c["name"] for c in v])
     m = win.project.media_by_uri(v[-1]["media"])
     check(m and m["width"] < 1600, "just the window", m and (m["width"], m["height"]))
-    os.environ["FOLIO_REEL_FAKE_CAMERA"] = "1"
+    os.environ["BPSS_VIDEO_FAKE_CAMERA"] = "1"
     rec = record("record-camera", pick=len(rmod.cameras()) > 1)
     v = clips("video")
     check(rec is not None and v[-1]["name"].startswith("Camera Recording"), "Record Camera", [c["name"] for c in v])
@@ -64,7 +64,7 @@ try:
     win.record_bar.cancel()
     pump(0.3)
     check(len(clips("audio")) == n and not os.path.exists(r.path), "Cancel keeps nothing")
-    del os.environ["FOLIO_REEL_FAKE_CAMERA"]
+    del os.environ["BPSS_VIDEO_FAKE_CAMERA"]
     shot("10_recorded")
 except Exception:
     traceback.print_exc()

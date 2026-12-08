@@ -1,4 +1,4 @@
-"""Folio Reel's ribbon: Home, Insert, Transitions, Effects, Audio and View, with KeyTips and
+"""Video Editor's ribbon: Home, Insert, Transitions, Effects, Audio and View, with KeyTips and
 ScreenTips from the suite's shared ribbon code."""
 from . import screentips
 from .model import EXPORT_PRESETS, SHAPES, TRANSITIONS

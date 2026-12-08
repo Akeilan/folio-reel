@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Folio Reel
+Name=Video Editor
 GenericName=Video Editor
-Comment=Edit videos: trim, titles, music, transitions and export
-Exec=folio-reel %F
-Icon=folio-reel
+Comment=Part of the Basic Productivity Software Suite
+Exec=bpss-video %F
+Icon=bpss-video
 Terminal=false
 Categories=AudioVideo;Video;AudioVideoEditing;
-MimeType=application/x-folio-reel;
+MimeType=application/x-bpss-video;
 Keywords=video;editor;movie;film;timeline;titles;export;mp4;
-StartupWMClass=org.folio.Reel
+StartupWMClass=org.bpss.Video

@@ -39,9 +39,9 @@ class KeyTips:
         pop = Gtk.Popover.new(widget)
         pop.set_position(Gtk.PositionType.BOTTOM)
         pop.set_modal(False)
-        pop.get_style_context().add_class("folio-keytip-pop")
+        pop.get_style_context().add_class("bpss-keytip-pop")
         lab = Gtk.Label(label=tip)
-        lab.get_style_context().add_class("folio-keytip")
+        lab.get_style_context().add_class("bpss-keytip")
         pop.add(lab)
         lab.show()
         pop.popup()
@@ -56,7 +56,7 @@ class KeyTips:
             return
         x, y = res
         lab = Gtk.Label(label=tip)
-        lab.get_style_context().add_class("folio-keytip")
+        lab.get_style_context().add_class("bpss-keytip")
         lab.show()
         bw = 10 + 7 * len(tip)
         bx = x + max(0, (alloc.width - bw) // 2)

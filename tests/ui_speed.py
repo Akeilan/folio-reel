@@ -1,14 +1,14 @@
-# Folio Reel, driven as a user would: R5-07, slow motion that keeps its sound in step.
+# Video Editor, driven as a user would: R5-07, slow motion that keeps its sound in step.
 # Run with run_ui.sh ui_speed.py.
 import os
 import tempfile
 import traceback
 
-exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"]),
+exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"]),
                        "uicommon.py")).read())
 
 import mkclap  # noqa: E402
-from folio_reel import engine, model as _model  # noqa: E402
+from bpss_video import engine, model as _model  # noqa: E402
 
 
 def wander(path):

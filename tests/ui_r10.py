@@ -1,12 +1,12 @@
 # Backlog 10 in the window: the shape (R10-01), picture in picture by the ribbon, Clip Settings and
 # dragging in the preview (R10-02), Screen and Camera (R10-03), Swap and Hide (R10-04).
-# The camera and microphone are stand-ins (FOLIO_REEL_FAKE_CAMERA, FOLIO_REEL_AUDIOSRC).
+# The camera and microphone are stand-ins (BPSS_VIDEO_FAKE_CAMERA, BPSS_VIDEO_AUDIOSRC).
 import os
 import traceback
 
-exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"]),
+exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"]),
                        "uicommon.py")).read())
-from folio_reel import model  # noqa: E402
+from bpss_video import model  # noqa: E402
 
 
 def preview_at(fx, fy, t=1.0):
@@ -50,7 +50,7 @@ try:
     win.run("split-sound:off")      # not what this test is about (R5-05)
     win.import_uris([URI["red"], URI["blue"], URI["photo"]])
     # ---- R10-01: the shape
-    from folio_reel.ribbon_defs import Cmd
+    from bpss_video.ribbon_defs import Cmd
     shapes = [it[1].cmd for c in win.ribbon.controls for it in (getattr(c, "menu", None) or [])
               if isinstance(it, tuple) and len(it) >= 2 and isinstance(it[1], Cmd) and it[1].cmd.startswith("aspect:")]
     check(len(shapes) >= 8 and "aspect:21:9" in shapes and "aspect:4:5" in shapes and "aspect:custom" in shapes,
@@ -208,7 +208,7 @@ try:
     settle()
     check(not clips("overlay")[0]["hidden"] and is_blue(preview_at(0.85, 0.85)), "and again: back")
     # ---- R10-03: Screen and Camera
-    os.environ["FOLIO_REEL_FAKE_CAMERA"] = "1"
+    os.environ["BPSS_VIDEO_FAKE_CAMERA"] = "1"
     win.seek(5.0)
     win._do_seek()
 
@@ -217,7 +217,7 @@ try:
         c["corner"].set_active(1)        # top right
         c["size"].set_value(25)
         c["view"].set_active(True)
-        cams = [i for i, (n, _p) in enumerate(__import__("folio_reel.record", fromlist=["x"]).cameras()) if n == "Test Camera"]
+        cams = [i for i, (n, _p) in enumerate(__import__("bpss_video.record", fromlist=["x"]).cameras()) if n == "Test Camera"]
         c["camera"].set_active(cams[0] if cams else 0)
     respond("screen_camera_dialog", Gtk.ResponseType.OK, setup=answer)
     rec = win.run("record-screen-camera")
@@ -250,7 +250,7 @@ try:
               "Swap: the face large, the screen small")
         check(model.inset_of([x for x in clips("overlay") if x["name"].startswith("Screen")][0])["size"] == 0.25,
               "the screen takes the inset's size and corner")
-    del os.environ["FOLIO_REEL_FAKE_CAMERA"]
+    del os.environ["BPSS_VIDEO_FAKE_CAMERA"]
     shot("r10_04_screen_camera")
 except Exception:
     traceback.print_exc()

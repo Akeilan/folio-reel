@@ -9,11 +9,11 @@ FAILS = []
 N = [0]
 OUT = os.environ.get("UI_OUT", "/tmp/ui_out_reel")
 os.makedirs(OUT, exist_ok=True)
-TESTS = os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"])
+TESTS = os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"])
 sys.path.insert(0, TESTS)
 import mkmedia  # noqa: E402
 MEDIA = mkmedia.make(os.path.join(os.environ.get("REEL_MEDIA_DIR", "/tmp"), "reel_ui_media"))
-from folio_reel import model as _model  # noqa: E402
+from bpss_video import model as _model  # noqa: E402
 URI = {k: _model.path_to_uri(v) for k, v in MEDIA.items()}
 
 

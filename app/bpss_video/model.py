@@ -1,4 +1,4 @@
-"""A Reel project: the media bin and four tracks of clips (R3-01), saved as JSON (.reel).
+"""A Video Editor project: the media bin and four tracks of clips (R3-01), saved as JSON (.reel).
 
 Times are seconds (floats). Every edit goes through Project's methods, which keep the tracks in
 order and record undo steps.
@@ -1475,9 +1475,9 @@ class Project:
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
         except UnicodeDecodeError:
-            raise EditError("That isn't a Folio Reel project.")
+            raise EditError("That isn't a Video Editor project.")
         except ValueError:
-            raise EditError("That isn't a Folio Reel project, or the file is damaged.")
+            raise EditError("That isn't a Video Editor project, or the file is damaged.")
         data = check_project(data)
         base = os.path.dirname(os.path.abspath(path))
         uri_map = {}
@@ -1547,7 +1547,7 @@ def check_project(data):
     """A project read from a file, made safe to work with, or EditError if it is not one (R9-15).
     Missing settings get their usual values; a clip that cannot be placed is left out."""
     if not isinstance(data, dict) or not isinstance(data.get("tracks"), dict):
-        raise EditError("That isn't a Folio Reel project.")
+        raise EditError("That isn't a Video Editor project.")
     w, h, fps = _number(data.get("width")), _number(data.get("height")), _number(data.get("fps"))
     data["width"] = int(w) if w and w >= 16 else 1920
     data["height"] = int(h) if h and h >= 16 else 1080
@@ -1630,14 +1630,14 @@ def check_project(data):
 
 def uri_to_path(uri):
     if uri.startswith("file://"):
-        from . import folio_os
-        return folio_os.uri_path(uri)
+        from . import bpss_os
+        return bpss_os.uri_path(uri)
     return None
 
 
 def path_to_uri(path):
-    from . import folio_os
-    return folio_os.file_uri(path)
+    from . import bpss_os
+    return bpss_os.file_uri(path)
 
 
 def parse_time(text, fps=None):

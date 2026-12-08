@@ -1,9 +1,9 @@
-"""Rendering without a window (R3-08: Folio Show's Create a Video goes through here).
+"""Rendering without a window (R3-08: Presentations's Create a Video goes through here).
 
-  folio-reel --render PROJECT.reel OUT.mp4 [--preset 720p|1080p|4k]
+  bpss-video --render PROJECT.reel OUT.mp4 [--preset 720p|1080p|4k]
       the project, as Export does it
-  folio-reel --render --raw WIDTHxHEIGHT FPS OUT.mp4|OUT.webm
-      raw BGRA frames on standard input (what Folio Show draws), encoded by Reel's engine
+  bpss-video --render --raw WIDTHxHEIGHT FPS OUT.mp4|OUT.webm
+      raw BGRA frames on standard input (what Presentations draws), encoded by the app's engine
 """
 import os
 import sys
@@ -14,15 +14,15 @@ from gi.repository import GLib, Gst  # noqa: E402
 
 from . import engine, model  # noqa: E402
 
-USAGE = """Folio Reel
-  folio-reel [PROJECT.reel]
+USAGE = """Video Editor
+  bpss-video [PROJECT.reel]
       open the editor
-  folio-reel --render PROJECT.reel OUT.mp4|OUT.webm [--preset 720p|1080p|4k] [--skip-missing]
+  bpss-video --render PROJECT.reel OUT.mp4|OUT.webm [--preset 720p|1080p|4k] [--skip-missing]
       make the film without a window. A project with media files missing is refused unless
       --skip-missing is given; those clips are then left out.
-  folio-reel --render --raw WIDTHxHEIGHT FPS OUT.mp4|OUT.webm
+  bpss-video --render --raw WIDTHxHEIGHT FPS OUT.mp4|OUT.webm
       encode raw BGRA frames from standard input
-  folio-reel --version"""
+  bpss-video --version"""
 
 
 def _say(msg):
@@ -37,7 +37,7 @@ def render(args):
     if "--preset" in args:
         i = args.index("--preset")
         if i + 1 >= len(args):
-            _say("usage: folio-reel --render PROJECT.reel OUT.mp4 [--preset 1080p]")
+            _say("usage: bpss-video --render PROJECT.reel OUT.mp4 [--preset 1080p]")
             return 2
         preset = args[i + 1]
         del args[i:i + 2]
@@ -51,11 +51,11 @@ def render(args):
             w, h = (int(v) for v in size.lower().split("x"))
             fps = int(float(fps))
         except (IndexError, ValueError):
-            _say("usage: folio-reel --render --raw WIDTHxHEIGHT FPS OUT.mp4")
+            _say("usage: bpss-video --render --raw WIDTHxHEIGHT FPS OUT.mp4")
             return 2
         return render_raw(w, h, fps, out, fmt)
     if len(args) < 2:
-        _say("usage: folio-reel --render PROJECT.reel OUT.mp4 [--preset 1080p]")
+        _say("usage: bpss-video --render PROJECT.reel OUT.mp4 [--preset 1080p]")
         return 2
     src, out = args[0], args[1]
     try:

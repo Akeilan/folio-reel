@@ -2,7 +2,7 @@
 
 The desktop's choice is read from the freedesktop settings portal (org.freedesktop.appearance
 color-scheme, which GNOME, KDE and others publish), then GNOME's own setting, then the GTK theme's
-name. FOLIO_THEME=dark or FOLIO_THEME=light overrides it. Changes on the desktop apply at once.
+name. BPSS_THEME=dark or BPSS_THEME=light overrides it. Changes on the desktop apply at once.
 """
 
 import os
@@ -72,7 +72,7 @@ def _windows_dark():
 
 
 def system_prefers_dark():
-    env = os.environ.get("FOLIO_THEME", "").strip().lower()
+    env = os.environ.get("BPSS_THEME", "").strip().lower()
     if env in ("dark", "black"):
         return True
     if env in ("light", "colorful", "white"):
@@ -136,7 +136,7 @@ def _watch():
     if _watching:
         return
     _watching = True
-    if os.environ.get("FOLIO_THEME"):
+    if os.environ.get("BPSS_THEME"):
         return
     if sys.platform == "win32":
         # Windows says nothing to GTK when the app mode changes: look every few seconds

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Video Editor launcher
+export BPSS_VIDEO_SHARE=/usr/share/bpss-video
+PYTHONPATH=/usr/lib/bpss-video${PYTHONPATH:+:$PYTHONPATH}
+export PYTHONPATH
+exec "${BPSS_PYTHON:-/usr/bin/python3}" -m bpss_video "$@"

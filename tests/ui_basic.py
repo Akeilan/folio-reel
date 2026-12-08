@@ -1,20 +1,20 @@
-# Folio Reel, driven as a user would (R3-01..R3-06, R3-09, R3-10). Run with run_ui.sh ui_basic.py.
+# Video Editor, driven as a user would (R3-01..R3-06, R3-09, R3-10). Run with run_ui.sh ui_basic.py.
 import os
 import time
 import tempfile
 import traceback
 
-exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"]),
+exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"]),
                        "uicommon.py")).read())
 
 try:
     T = tempfile.mkdtemp(prefix="reel_ui_")
     pump(0.5)
     # ---------------------------------------------------------------- the window (R3-09, R3-10)
-    check(win.get_title() == "Project1 - Folio Reel", "a new window is Project1", win.get_title())
+    check(win.get_title() == "Project1 - Video Editor", "a new window is Project1", win.get_title())
     check([t.name for t in win.ribbon.tabs] == ["Home", "Insert", "Transitions", "Effects", "Audio", "View"],
           "ribbon tabs", [t.name for t in win.ribbon.tabs])
-    check(win.header.get_style_context().has_class("folio-titlebar"), "the title bar is the suite's")
+    check(win.header.get_style_context().has_class("bpss-titlebar"), "the title bar is the suite's")
     img = shot("01_new")
     r, g, b = pixel(img, 300, 4)
     check(b > 80 and r < 60 and g < 90, "the title bar is navy blue", (r, g, b))
@@ -283,7 +283,7 @@ try:
     win.run("preview-quality:1")
     check(win.preview.preview_size() == (win.project.width, win.project.height), "Full Size again",
           win.preview.preview_size())
-    from folio_reel import engine as _eng
+    from bpss_video import engine as _eng
     _eng.forget_proxies()
     win.run("use-proxies:on")
     check(win.app.settings.get("use_proxies") and win.preview.proxies, "the preview can be told to use small copies")
@@ -313,7 +313,7 @@ try:
     pump(0.3)
     written = open(srt_out).read()
     check("First subtitle" in written and "-->" in written, "Export Subtitles writes an .srt", written[:40])
-    from folio_reel import subtitles as _subs
+    from bpss_video import subtitles as _subs
     check(len(_subs.parse(written)) == len(caps), "holding every caption", len(_subs.parse(written)))
     win.run("undo")
     pump(0.2)
@@ -347,7 +347,7 @@ try:
     check(win.project.clip(mus["id"])["music_bed"], "Music Bed")
     check(win.clipset.controls["music_bed"].get_active(), "Clip Settings shows it")
     win.add_media_to_timeline([URI["speech"]], track="audio", at=2.0)
-    from folio_reel import engine as _eng
+    from bpss_video import engine as _eng
     gp = _eng.gain_points(win.project, win.project.clip(mus["id"]))
     check(_eng._piecewise(gp, 3.0) < 0.2 and _eng._piecewise(gp, 0.5) > 0.4, "the music dips under the voice-over", gp)
     win.timeline.select([mus["id"]])
@@ -504,7 +504,7 @@ try:
         check(win.project.group_of(g1["id"]) is None, "Ungroup breaks them up again")
 
     # ---------------------------------------------------------------- R4-08 export presets and the queue
-    from folio_reel.model import EXPORT_PRESETS
+    from bpss_video.model import EXPORT_PRESETS
     check(len(EXPORT_PRESETS) >= 4 and all(f in ("mp4", "webm") for _n, f, _s in EXPORT_PRESETS),
           "there are named export presets", EXPORT_PRESETS)
     names = [n for n, _f, _s in EXPORT_PRESETS]
@@ -531,7 +531,7 @@ try:
     # ---------------------------------------------------------------- save and open
     proj = os.path.join(T, "My Film.reel")
     check(win.save(proj), "Save")
-    check(win.get_title() == "My Film.reel - Folio Reel", "the title follows", win.get_title())
+    check(win.get_title() == "My Film.reel - Video Editor", "the title follows", win.get_title())
     w2 = win.app.new_window()
     pump(0.5)
     w2.open_file(proj)
@@ -565,7 +565,7 @@ try:
     check(kept, "Close with changes asks; Cancel keeps the window")
     respond("close_dialog", Gtk.ResponseType.YES)
     closed = not win.on_delete(win, None)
-    from folio_reel import model as _m
+    from bpss_video import model as _m
     check(closed and _m.Project.load(proj).track("video")[0]["volume"] == 0.3, "Save on close")
 except Exception:
     traceback.print_exc()

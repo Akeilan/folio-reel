@@ -4,12 +4,12 @@ import os
 import tempfile
 import traceback
 
-exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"]),
+exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"]),
                        "uicommon.py")).read())
 
 import mkclap
-from folio_reel import engine, model
-from folio_reel.model import end_of
+from bpss_video import engine, model
+from bpss_video.model import end_of
 
 try:
     T = tempfile.mkdtemp(prefix="reel_snd_")

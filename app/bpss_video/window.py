@@ -1,4 +1,4 @@
-"""The Folio Reel window: title bar with Quick Access and search, the ribbon, the media bin, the
+"""The Video Editor window: title bar with Quick Access and search, the ribbon, the media bin, the
 preview, Clip Settings, the timeline and the status bar, and every command they run."""
 import copy
 import os
@@ -50,12 +50,12 @@ class ReelWindow(Gtk.ApplicationWindow):
         self.set_default_size(geo.get("w", 1360), geo.get("h", 860))
         if geo.get("max", True):
             self.maximize()
-        self.set_icon_name("folio-reel")
+        self.set_icon_name("bpss-video")
 
         # ---- title bar (navy, R3-10)
         self.header = Gtk.HeaderBar()
         self.header.set_show_close_button(True)
-        self.header.get_style_context().add_class("folio-titlebar")
+        self.header.get_style_context().add_class("bpss-titlebar")
         self.title_label = Gtk.Label(label=APP_NAME)
         self.title_label.get_style_context().add_class("title")
         self.header.set_custom_title(self.title_label)
@@ -64,7 +64,7 @@ class ReelWindow(Gtk.ApplicationWindow):
         self.header.pack_start(self.qat)
         self.search = Gtk.SearchEntry()
         self.search.set_placeholder_text("Search (Alt+Q)")
-        self.search.get_style_context().add_class("folio-search")
+        self.search.get_style_context().add_class("bpss-search")
         self.search.set_width_chars(28)
         self.search.connect("activate", self.on_search)
         self.header.pack_end(self.search)
@@ -226,7 +226,7 @@ class ReelWindow(Gtk.ApplicationWindow):
 
     def _status_bar(self):
         bar = Gtk.Box(spacing=10)
-        bar.get_style_context().add_class("folio-status")
+        bar.get_style_context().add_class("bpss-status")
         self.notice_label = Gtk.Label(xalign=0)
         self.notice_label.set_ellipsize(Pango.EllipsizeMode.END)
         bar.pack_start(self.notice_label, True, True, 0)
@@ -628,7 +628,7 @@ class ReelWindow(Gtk.ApplicationWindow):
     def adopt(self, p, path, changed=False):
         """Make a loaded project this window's (Open, and a recovered project)."""
         self.pause()
-        # media from an older Reel: learn the shape of its pixels and which way up it is (R9-17)
+        # media from an older version: learn the shape of its pixels and which way up it is (R9-17)
         learned = False
         for m in p.media:
             if "par" not in m:
@@ -773,14 +773,14 @@ class ReelWindow(Gtk.ApplicationWindow):
 
     def save_as(self):
         fc = self._chooser("Save As", Gtk.FileChooserAction.SAVE, os.path.splitext(self.doc_name())[0] + ".reel",
-                           [("Folio Reel projects", ["*.reel"])])
+                           [("Video Editor projects", ["*.reel"])])
         ok = fc.run() == Gtk.ResponseType.ACCEPT
         path = fc.get_filename() if ok else None
         fc.destroy()
         return self.save(path) if path else False
 
     def open_dialog(self):
-        fc = self._chooser("Open", Gtk.FileChooserAction.OPEN, filters=[("Folio Reel projects", ["*.reel"])])
+        fc = self._chooser("Open", Gtk.FileChooserAction.OPEN, filters=[("Video Editor projects", ["*.reel"])])
         ok = fc.run() == Gtk.ResponseType.ACCEPT
         path = fc.get_filename() if ok else None
         fc.destroy()
@@ -1402,7 +1402,7 @@ class ReelWindow(Gtk.ApplicationWindow):
         name, _, arg = cmd.partition(":")
         fn = getattr(self, "cmd_" + name.replace("-", "_"), None)
         if fn is None:
-            self.notice("“%s” isn't available in Folio Reel." % name)
+            self.notice("“%s” isn't available in Video Editor." % name)
             return None
         return fn(arg) if arg else fn()
 
@@ -1872,7 +1872,7 @@ class ReelWindow(Gtk.ApplicationWindow):
         return done
 
     def cmd_steady_apply(self, arg=None):
-        """Render the copies the selected clips ask for. Reel edits those copies from here on, in
+        """Render the copies the selected clips ask for. Video Editor edits those copies from here on, in
         the preview and in any export."""
         from . import engine
         sel = self.sel_or_say("a video clip", kinds=("media",))

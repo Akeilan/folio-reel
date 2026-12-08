@@ -1,4 +1,4 @@
-/* Folio Reel: the parts of the window the other apps don't have. */
+/* Video Editor: the parts of the window the other apps don't have. */
 .reel-bin { background: #f3f3f3; border-right: 1px solid #d6d6d6; }
 .reel-bin iconview { background: #f3f3f3; color: #262626; }
 .reel-bin iconview:selected { background: #d7e0f0; color: #1a1a1a; }
@@ -13,9 +13,9 @@
 .reel-timeline { background: #e6e6e6; }
 .reel-hint { color: #7a7a7a; }
 /* the File page's navigation stays on navy (the backstage's white button rule is for its body) */
-.folio-backstage .folio-bs-nav button.folio-bs-navbtn { background: transparent; background-image: none; border: none; box-shadow: none; }
-.folio-backstage .folio-bs-nav button.folio-bs-navbtn:hover { background: alpha(#ffffff, 0.14); }
-.folio-backstage .folio-bs-nav button.folio-bs-navbtn.active { background: alpha(#000000, 0.25); }
+.bpss-backstage .bpss-bs-nav button.bpss-bs-navbtn { background: transparent; background-image: none; border: none; box-shadow: none; }
+.bpss-backstage .bpss-bs-nav button.bpss-bs-navbtn:hover { background: alpha(#ffffff, 0.14); }
+.bpss-backstage .bpss-bs-nav button.bpss-bs-navbtn.active { background: alpha(#000000, 0.25); }
 /* Clip Settings' own controls: not the desktop theme's */
 .reel-props button, .reel-props combobox button, .reel-props spinbutton button {
   background: #ffffff; background-image: none; color: #262626; border: 1px solid #c8c8c8; box-shadow: none; text-shadow: none; }

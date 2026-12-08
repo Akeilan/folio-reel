@@ -16,14 +16,14 @@ class Backstage(Gtk.Box):
     def __init__(self, win):
         Gtk.Box.__init__(self)
         self.win = win
-        self.get_style_context().add_class("folio-backstage")
+        self.get_style_context().add_class("bpss-backstage")
         self.set_hexpand(True)
         self.set_vexpand(True)
         nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        nav.get_style_context().add_class("folio-bs-nav")
+        nav.get_style_context().add_class("bpss-bs-nav")
         nav.set_size_request(180, -1)
         back = Gtk.Button(label="←")
-        back.get_style_context().add_class("folio-bs-navbtn")
+        back.get_style_context().add_class("bpss-bs-navbtn")
         back.get_style_context().add_class("back")
         back.set_tooltip_text("Back (Esc)")
         back.connect("clicked", lambda *_: self.close())
@@ -32,14 +32,14 @@ class Backstage(Gtk.Box):
         for key, label, tip in PAGES:
             b = Gtk.Button(label=label)
             b.get_child().set_xalign(0)
-            b.get_style_context().add_class("folio-bs-navbtn")
+            b.get_style_context().add_class("bpss-bs-navbtn")
             b.keytip = tip
             b.connect("clicked", lambda _b, k=key: self.pick(k))
             nav.pack_start(b, False, False, 0)
             self.buttons[key] = b
         self.pack_start(nav, False, False, 0)
         self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        self.body.get_style_context().add_class("folio-bs-body")
+        self.body.get_style_context().add_class("bpss-bs-body")
         self.body.set_margin_start(40)
         self.body.set_margin_top(24)
         self.body.set_margin_end(40)
@@ -71,17 +71,17 @@ class Backstage(Gtk.Box):
 
     def _title(self, text):
         lab = Gtk.Label(label=text, xalign=0)
-        lab.get_style_context().add_class("folio-bs-title")
+        lab.get_style_context().add_class("bpss-bs-title")
         self.body.pack_start(lab, False, False, 0)
 
     def _tile(self, label, sub, icon, cb):
         b = Gtk.Button()
-        b.get_style_context().add_class("folio-bs-tile")
+        b.get_style_context().add_class("bpss-bs-tile")
         box = Gtk.Box(spacing=10)
         box.pack_start(icons.image(icon, 32), False, False, 0)
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         t = Gtk.Label(label=label, xalign=0)
-        t.get_style_context().add_class("folio-bs-cardtitle")
+        t.get_style_context().add_class("bpss-bs-cardtitle")
         v.pack_start(t, False, False, 0)
         if sub:
             s = Gtk.Label(label=sub, xalign=0)
@@ -131,7 +131,7 @@ class Backstage(Gtk.Box):
 
     def _page_open(self):
         self._title("Open")
-        self.body.pack_start(self._tile("Browse", "Open a Folio Reel project (.reel)", "open",
+        self.body.pack_start(self._tile("Browse", "Open a Video Editor project (.reel)", "open",
                                         lambda: (self.close(), self.win.run("open"))), False, False, 0)
         lab = Gtk.Label(xalign=0)
         lab.set_markup("<b>Recent</b>")
@@ -202,7 +202,9 @@ class Backstage(Gtk.Box):
     def _page_about(self):
         self._title("About")
         lab = Gtk.Label(xalign=0)
-        lab.set_markup("<b>%s %s</b>\nPart of Folio Studio. Video editing on this computer: no account, no cloud.\n\n"
-                       "Icons: Colibre (MPL 2.0 / CC BY-SA 4.0) and Folio's own." % (APP_NAME, VERSION))
+        lab.set_markup("<b>%s %s</b>\nPart of the Basic Productivity Software Suite. Video editing on this computer: "
+                       "no account, no cloud.\nBPSS contributors. MIT License.\n\n"
+                       "Icons: Colibre (MPL 2.0 / CC BY-SA 4.0) and the app's own. The licenses of the parts it is built "
+                       "with are listed in /usr/share/doc/bpss-video/NOTICE." % (APP_NAME, VERSION))
         lab.set_line_wrap(True)
         self.body.pack_start(lab, False, False, 0)

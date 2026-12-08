@@ -1,6 +1,6 @@
-"""Recovery copies: while a project has unsaved changes Reel keeps a copy of it, so a crash or a
+"""Recovery copies: while a project has unsaved changes Video Editor keeps a copy of it, so a crash or a
 power cut costs a minute or two of work, not the afternoon's. The copy goes when the project is
-saved or its window is closed properly; one left behind is offered the next time Reel starts."""
+saved or its window is closed properly; one left behind is offered the next time Video Editor starts."""
 import json
 import os
 import time
@@ -8,13 +8,13 @@ import time
 
 def folder():
     root = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
-    return os.path.join(root, "folio-reel", "recovery")
+    return os.path.join(root, "bpss-video", "recovery")
 
 
 def every():
-    """Seconds between copies (FOLIO_REEL_RECOVERY_SECS, for tests)."""
+    """Seconds between copies (BPSS_VIDEO_RECOVERY_SECS, for tests)."""
     try:
-        return max(1, int(os.environ.get("FOLIO_REEL_RECOVERY_SECS", "45")))
+        return max(1, int(os.environ.get("BPSS_VIDEO_RECOVERY_SECS", "45")))
     except ValueError:
         return 45
 
@@ -41,8 +41,8 @@ def clear(rid):
 
 def _alive(pid):
     if os.name == "nt":
-        from . import folio_os
-        return folio_os.process_alive(pid)
+        from . import bpss_os
+        return bpss_os.process_alive(pid)
     try:
         os.kill(int(pid), 0)
     except (ProcessLookupError, ValueError, TypeError):
@@ -53,7 +53,7 @@ def _alive(pid):
 
 
 def pending():
-    """Copies whose Reel is no longer running, newest first:
+    """Copies whose app is no longer running, newest first:
     [{"id", "name", "path", "when", "project"}]."""
     out = []
     try:

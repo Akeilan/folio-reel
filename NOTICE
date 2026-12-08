@@ -1,0 +1,15 @@
+Video Editor (bpss-video), part of the Basic Productivity Software Suite
+Copyright (c) 2026 BPSS contributors. MIT License; see LICENSE.
+
+Third-party material shipped in the package
+-------------------------------------------
+- Colibre icon theme (usr/share/bpss-video/iconset), from LibreOffice: MPL-2.0 or CC BY-SA 4.0,
+  with its blues recoloured. The app's own icons are original work.
+
+Used at run time, installed by the system (not shipped)
+-------------------------------------------------------
+- Python 3, GTK 3, GStreamer, GStreamer Editing Services and their plugins (LGPL-2.1+; some
+  plugins, like the H.264 encoder x264 in gstreamer1.0-plugins-ugly, are GPL-2.0).
+- FFmpeg, run as a separate program for some exports (LGPL-2.1+; the distribution's build
+  enables GPL parts).
+- PyGObject (LGPL-2.1+), pycairo (LGPL-2.1 / MPL-1.1), NumPy (BSD-3-Clause), librsvg (LGPL-2.1+).

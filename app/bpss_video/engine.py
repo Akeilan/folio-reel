@@ -1,4 +1,4 @@
-"""Reel's engine: a project (model.py) turned into a GStreamer Editing Services timeline, for the
+"""the app's engine: a project (model.py) turned into a GStreamer Editing Services timeline, for the
 preview (R3-02) and for export (R3-06). GES, GStreamer and their plugins come from the distro.
 
   probe(path)                  what a media file is (length, picture, sound, size)
@@ -82,7 +82,7 @@ def probe(path):
     auds = info.get_audio_streams()
     is_image = bool(vids) and vids[0].is_image()
     if not vids and not auds:
-        raise model.EditError("“%s” has no picture or sound Reel can use." % name)
+        raise model.EditError("“%s” has no picture or sound Video Editor can use." % name)
     w = vids[0].get_width() if vids else 0
     h = vids[0].get_height() if vids else 0
     dur = info.get_duration() / SECOND if info.get_duration() and not is_image else model.IMAGE_SECONDS
@@ -142,7 +142,7 @@ def late_start(path):
 
 def shape(media):
     """What a re-read of old media adds (R9-17): {"par", "turn", "acodec", "offset"} for media
-    that was put in the bin before Reel kept them. Empty when it can't be read."""
+    that was put in the bin before the app kept them. Empty when it can't be read."""
     path = model.uri_to_path(media.get("uri") or "")
     if not path or not os.path.exists(path) or media.get("is_image"):
         return {"par": 1.0, "turn": 0}
@@ -159,7 +159,7 @@ STILL_MAX = 3840
 
 
 def still_dir():
-    d = os.path.join(GLib.get_user_cache_dir(), "folio-reel", "stills")
+    d = os.path.join(GLib.get_user_cache_dir(), "bpss-video", "stills")
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -206,7 +206,7 @@ _stills = {}
 
 # ------------------------------------------------- sound that cuts clean (R9-11)
 def sound_dir():
-    d = os.path.join(GLib.get_user_cache_dir(), "folio-reel", "sound")
+    d = os.path.join(GLib.get_user_cache_dir(), "bpss-video", "sound")
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -219,7 +219,7 @@ def wants_sound_copy(media):
         return False
     kind = media.get("acodec")
     if kind is None:
-        return bool(media.get("has_video"))         # read by an older Reel: most films are AAC
+        return bool(media.get("has_video"))         # read by an older version: most films are AAC
     return kind == "aac"
 
 
@@ -418,7 +418,7 @@ def brightness_at(uri, times, width=32, height=18):
 
 def look_at_film(path, duration, points=9):
     """Look at a film that has just been rendered: (how many points were read, how many of those had
-    nothing to look at). Reel checks its own work this way, so an export with no picture in it says
+    nothing to look at). Video Editor checks its own work this way, so an export with no picture in it says
     so instead of being handed over as if it were fine (R5-02)."""
     if not os.path.exists(path) or duration <= 0:
         return (0, 0)
@@ -436,7 +436,7 @@ PROXY_WIDTH = 640
 
 
 def proxy_dir():
-    d = os.path.join(GLib.get_user_cache_dir(), "folio-reel", "proxies")
+    d = os.path.join(GLib.get_user_cache_dir(), "bpss-video", "proxies")
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -523,7 +523,7 @@ def make_proxy(info, width=PROXY_WIDTH, on_progress=None, stop=None, timeout=180
 def forget_proxies():
     """Throw the small copies away (they are rebuilt when asked for again)."""
     import shutil
-    d = os.path.join(GLib.get_user_cache_dir(), "folio-reel", "proxies")
+    d = os.path.join(GLib.get_user_cache_dir(), "bpss-video", "proxies")
     n = len([f for f in os.listdir(d)]) if os.path.isdir(d) else 0
     shutil.rmtree(d, ignore_errors=True)
     return n
@@ -623,10 +623,10 @@ def forget_waves():
 # ------------------------------------------- steadying and straightening (R4-07)
 # Taking the shake out of a clip means looking at the whole thing before deciding how far to move
 # each frame, and straightening a bent lens bends every pixel: neither is something GStreamer can
-# do while it plays. So Reel renders a corrected copy of the media once, with ffmpeg, and edits
+# do while it plays. So Video Editor renders a corrected copy of the media once, with ffmpeg, and edits
 # that instead. The copy lives in the cache under a name made from the settings, so asking for the
 # same correction again is instant, and changing a setting makes a new one rather than using a
-# stale copy. Without ffmpeg Reel says so and leaves the clip alone.
+# stale copy. Without ffmpeg Video Editor says so and leaves the clip alone.
 LENS_MAX = 0.9                      # the full slider, as ffmpeg lenscorrection's k1
 STEADY_MIN, STEADY_MAX = 1, 10
 RETIME_RATE = 48000                 # the sample rate a speed change is resampled around (R5-07)
@@ -687,7 +687,7 @@ def fix_settings(c):
 
 
 def fix_dir():
-    d = os.path.join(GLib.get_user_cache_dir(), "folio-reel", "fixed")
+    d = os.path.join(GLib.get_user_cache_dir(), "bpss-video", "fixed")
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -899,7 +899,7 @@ def draft_copy(uri, c):
 def forget_fixes():
     """Throw the corrected copies away (they are rendered again when asked for)."""
     import shutil
-    d = os.path.join(GLib.get_user_cache_dir(), "folio-reel", "fixed")
+    d = os.path.join(GLib.get_user_cache_dir(), "bpss-video", "fixed")
     n = len([f for f in os.listdir(d) if f.endswith(".mp4")]) if os.path.isdir(d) else 0
     shutil.rmtree(d, ignore_errors=True)
     return n
@@ -1446,7 +1446,7 @@ class Preview:
         self.pipeline = GES.Pipeline()
         self.pipeline.set_timeline(self.timeline)
         self.pipeline.set_mode(GES.PipelineFlags.FULL_PREVIEW)
-        sink_name = os.environ.get("FOLIO_REEL_VIDEOSINK", "gtksink")
+        sink_name = os.environ.get("BPSS_VIDEO_VIDEOSINK", "gtksink")
         self.sink = Gst.ElementFactory.make(sink_name) or Gst.ElementFactory.make("gtksink")
         self.widget = None
         if self.sink is not None:
@@ -1461,7 +1461,7 @@ class Preview:
         if on_widget is not None:
             on_widget(self.widget)
         # the sound goes through a level meter, so the window can show how loud it is (R4-01)
-        a = os.environ.get("FOLIO_REEL_AUDIOSINK") or "autoaudiosink"
+        a = os.environ.get("BPSS_VIDEO_AUDIOSINK") or "autoaudiosink"
         self.level = None
         try:
             abin = Gst.parse_bin_from_description(
@@ -1474,7 +1474,7 @@ class Preview:
                 asink.set_property("sync", True)      # a stand-in sink still plays in real time
             self.level = abin.get_by_name("lvl")
             self.pipeline.preview_set_audio_sink(abin)
-        elif os.environ.get("FOLIO_REEL_AUDIOSINK"):
+        elif os.environ.get("BPSS_VIDEO_AUDIOSINK"):
             asink = Gst.ElementFactory.make(a)
             if asink is not None and asink.find_property("sync"):
                 asink.set_property("sync", True)

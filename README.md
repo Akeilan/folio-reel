@@ -1,10 +1,17 @@
-# Folio Reel
+# Video Editor
 
 A straightforward video editor for Zorin OS and Ubuntu: put clips on a timeline, trim them, add
-titles and music, and make a file. Part of Folio Studio.
+titles and music, and make a file. Part of the Basic Productivity Software Suite.
 
 It is the newest app in the suite and the least finished. What is here works; Backlog 4 lists
 what a video editor still needs.
+
+## What's new in 0.19.0
+
+- **New name.** The package and command are now `bpss-video`. The first start copies your settings,
+  recent projects, recovery copies and cache from the old folders, and moves your file-type
+  defaults over. The old folders are left as they were.
+- New screen and camera recordings go to **Videos/Recordings**; older ones stay where they were.
 
 ## What's new in 0.18.2
 
@@ -33,7 +40,7 @@ For recording yourself at your desk with your screen beside you:
 
 ## What's new in 0.17.0
 
-- Runs on Windows as part of Folio Studio's MSI: the screen, a window, the camera and the microphone record through Windows' own capture, and file addresses use Windows paths.
+- Runs on Windows as part of Basic Productivity Software Suite's MSI: the screen, a window, the camera and the microphone record through Windows' own capture, and file addresses use Windows paths.
 
 ## What's new in 0.16.0
 
@@ -85,7 +92,7 @@ dealt with.
 - **Chroma key**: key a green or blue background out of a clip, with tolerance, softness and an
   edge setting, so what is under it on the timeline shows through.
 - **Steady and straighten**: take the shake out of a hand-held clip, and take the bulge or the
-  pinch out of a wide or a long lens. Both have to look at the whole clip, so Reel renders a
+  pinch out of a wide or a long lens. Both have to look at the whole clip, so the app renders a
   corrected copy of the file once with ffmpeg and edits that; the preview and every export use it.
   A speed change is rendered into the same copy, and a clip whose sound sits on its own track
   renders only the half it shows.
@@ -106,7 +113,7 @@ dealt with.
 
 | Folder | What's in it |
 | --- | --- |
-| `app/folio_reel` | the whole app, in Python with GTK 3; `engine.py` drives GStreamer for playback and export |
+| `app/bpss_video` | the whole app, in Python with GTK 3; `engine.py` drives GStreamer for playback and export |
 | `share` | icons and themes |
 | `tests` | engine, command-line, interface and theme tests |
 | `tools` | the release script |
@@ -114,7 +121,7 @@ dealt with.
 ## Building and testing
 
 ```sh
-cd app && python3 -m folio_reel         # run it
+cd app && python3 -m bpss_video         # run it
 python3 tests/test_engine.py            # the engine
 python3 tests/test_backlog9.py          # Backlog 9, measured from rendered films
 sh tests/run_ui.sh ui_backlog9.py       # Backlog 9 in the window
@@ -127,5 +134,5 @@ XD=95 tools/release.sh                  # everything, on the three test machines
 ```
 
 Needs python3-gi, GTK 3, GStreamer (base, good, bad, libav) and ffmpeg. ffmpeg renders the copies
-Reel edits from: steadied, straightened and retimed footage, and a lossless copy of each film's
+The app edits from: steadied, straightened and retimed footage, and a lossless copy of each film's
 sound so that cuts are clean.

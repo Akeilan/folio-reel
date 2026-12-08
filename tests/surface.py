@@ -1,6 +1,6 @@
-"""X4-05: write down everything a Folio app puts in front of a person, as plain lines.
+"""X4-05: write down everything a suite app puts in front of a person, as plain lines.
 
-Run inside any Folio app through that app's own test harness (they all exec FOLIO_TEST_SCRIPT with
+Run inside any suite app through that app's own test harness (they all exec BPSS_TEST_SCRIPT with
 the window up). It walks the real widget tree rather than any one app's own structures, so it reads
 a ribbon, a menu bar, a toolbar or a side pane alike, and an app that lost its whole menu bar shows
 up as hundreds of lines gone.
@@ -17,7 +17,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk  # noqa: E402
 
-OUT = os.environ.get("SURFACE_OUT") or "/tmp/folio-surface.json"
+OUT = os.environ.get("SURFACE_OUT") or "/tmp/bpss-surface.json"
 MAX_DEPTH = 24
 
 

@@ -1,4 +1,4 @@
-"""Folio Reel, Backlog 10: the project's shape (R10-01), picture in picture (R10-02), recording
+"""Video Editor, Backlog 10: the project's shape (R10-01), picture in picture (R10-02), recording
 the screen and the camera at once (R10-03), Swap and Hide (R10-04). The model is checked
 directly; the pictures by rendering films and looking at parts of their frames."""
 import os
@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 if not os.environ.get("PYTHONPATH"):
     sys.path.insert(0, os.path.join(HERE, "..", "app"))
 import mkmedia  # noqa: E402
-from folio_reel import engine, model  # noqa: E402
+from bpss_video import engine, model  # noqa: E402
 from gi.repository import Gst  # noqa: E402
 
 N = [0]
@@ -228,8 +228,8 @@ check(fr and dark(area(fr, 0.3, 0.3, 0.6, 0.6)) and blue(area(fr, 0.78, 0.76, 0.
 # ---------------------------------------------------------------- R10-03: the screen and the camera at once
 if os.environ.get("DISPLAY"):
     from gi.repository import GLib
-    from folio_reel import record
-    os.environ.setdefault("FOLIO_REEL_AUDIOSRC", "audiotestsrc is-live=true freq=500")
+    from bpss_video import record
+    os.environ.setdefault("BPSS_VIDEO_AUDIOSRC", "audiotestsrc is-live=true freq=500")
     loop = GLib.MainLoop()
     got = []
 

@@ -1,7 +1,7 @@
 """The ribbon: tabs of captioned groups of buttons, all owned by the app.
 
-One module for Folio Page, Sheet, Show and Post, and the ribbon under Draw (X2-02, X3-04). The copy in folio-suite/shared
-is the one to change; folio-suite/tools/sync_shared.sh copies it into each app, and
+One module for Word Processor, Sheet, Show and Post, and the ribbon under Draw (X2-02, X3-04). The copy in bpss/shared
+is the one to change; bpss/tools/sync_shared.sh copies it into each app, and
 sync_shared.sh --check fails when an app's copy differs.
 
 Every control registers:
@@ -167,7 +167,7 @@ class RibbonButton(Gtk.Button, Control):
         self.toggle = toggle
         self.icon_name = icon
         self.label = label
-        self.get_style_context().add_class("folio-btn")
+        self.get_style_context().add_class("bpss-btn")
         self.get_style_context().add_class(size)
         self.set_focus_on_click(False)
         if size == "large":
@@ -216,12 +216,12 @@ class SplitButton(Gtk.Box, Control):
                  state=None, keytip=None, tooltip=None, icon_widget=None):
         orient = Gtk.Orientation.VERTICAL if size == "large" else Gtk.Orientation.HORIZONTAL
         Gtk.Box.__init__(self, orientation=orient, spacing=0)
-        self.get_style_context().add_class("folio-split")
+        self.get_style_context().add_class("bpss-split")
         self.menu = menu
         self.icon_name = icon
         self.label = label
         self.main = Gtk.Button()
-        self.main.get_style_context().add_class("folio-btn")
+        self.main.get_style_context().add_class("bpss-btn")
         self.main.get_style_context().add_class(size)
         self.main.set_focus_on_click(False)
         img = icon_widget or icons.image(icon, 32 if size == "large" else 16)
@@ -245,7 +245,7 @@ class SplitButton(Gtk.Box, Control):
             self.main.add(inner)
             self.arrow = Gtk.Button()
             self.arrow.add(icons.image("chevron", 12))
-        self.arrow.get_style_context().add_class("folio-btn")
+        self.arrow.get_style_context().add_class("bpss-btn")
         self.arrow.get_style_context().add_class("arrow")
         self.arrow.set_focus_on_click(False)
         self.pack_start(self.main, False, False, 0)
@@ -311,7 +311,7 @@ class ComboControl(Gtk.ComboBoxText, Control):
     def __init__(self, ribbon, items, action_fn, width_chars, state=None,
                  keytip=None, tooltip=None, display=None):
         Gtk.ComboBoxText.__init__(self, has_entry=True)
-        self.get_style_context().add_class("folio-combo")
+        self.get_style_context().add_class("bpss-combo")
         self.display = display or (lambda v: v)
         self.action_fn = action_fn
         entry = self.get_child()
@@ -398,7 +398,7 @@ class CheckControl(Gtk.CheckButton, Control):
     def __init__(self, ribbon, label, action, active=False, state=None, keytip=None,
                  tooltip=None):
         Gtk.CheckButton.__init__(self, label=label)
-        self.get_style_context().add_class("folio-check")
+        self.get_style_context().add_class("bpss-check")
         self.set_focus_on_click(False)
         self.set_active(active)
         self.setup(ribbon, action, state=state, keytip=keytip, tooltip=tooltip or label)
@@ -420,7 +420,7 @@ class ChoiceControl(Gtk.ComboBoxText, Control):
     """A drop-down list without an entry (Review > Display for Review)."""
     def __init__(self, ribbon, items, action_fn, active=0, keytip=None, tooltip=None):
         Gtk.ComboBoxText.__init__(self)
-        self.get_style_context().add_class("folio-choice")
+        self.get_style_context().add_class("bpss-choice")
         self.action_fn = action_fn
         for it in items:
             self.append_text(it)
@@ -453,7 +453,7 @@ class Group(Gtk.Box):
     def __init__(self, caption, columns, launcher=None, ribbon=None,
                  launcher_keytip=None):
         Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        self.get_style_context().add_class("folio-group")
+        self.get_style_context().add_class("bpss-group")
         body = Gtk.Box(spacing=2)
         body.set_vexpand(True)
         # three rows at most, as the suite's ribbon has (96 px tall)
@@ -489,13 +489,13 @@ class Group(Gtk.Box):
         # the launcher floats over the caption row so every caption sits on
         # the same baseline, with or without a launcher
         cap_row = Gtk.Overlay()
-        cap = _label(caption, "folio-caption")
+        cap = _label(caption, "bpss-caption")
         cap.set_hexpand(True)
         cap_row.add(cap)
         if launcher and ribbon:
             lb = RibbonButton(ribbon, None, "launcher", launcher, size="icon",
                               keytip=launcher_keytip, tooltip=caption + " Settings")
-            lb.get_style_context().add_class("folio-launcher")
+            lb.get_style_context().add_class("bpss-launcher")
             lb.set_halign(Gtk.Align.END)
             lb.set_valign(Gtk.Align.CENTER)
             cap_row.add_overlay(lb)
@@ -520,7 +520,7 @@ class Group(Gtk.Box):
             if isinstance(w, Gtk.Image) and w.get_pixbuf() is not None:
                 found.append(w.get_pixbuf())
             elif hasattr(w, "snapshot_pixbuf"):
-                # an icon drawn by the app itself (Folio Draw)
+                # an icon drawn by the app itself (Paint)
                 pb = w.snapshot_pixbuf()
                 if pb is not None:
                     found.append(pb)
@@ -532,7 +532,7 @@ class Group(Gtk.Box):
 
     def _make_compact(self):
         b = Gtk.Button()
-        b.get_style_context().add_class("folio-btn")
+        b.get_style_context().add_class("bpss-btn")
         b.get_style_context().add_class("large")
         b.set_focus_on_click(False)
         v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
@@ -558,7 +558,7 @@ class Group(Gtk.Box):
         pop = Gtk.Popover.new(self.compact)
         pop.set_position(Gtk.PositionType.BOTTOM)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.get_style_context().add_class("folio-ribbon")
+        box.get_style_context().add_class("bpss-ribbon")
         for w in (self.body, self.cap_row):
             self.remove(w)
             box.pack_start(w, w is self.body, w is self.body, 0)
@@ -608,7 +608,7 @@ class Tab:
         self.keytip = keytip
         self.contextual = contextual
         self.body = Gtk.Box(spacing=0)
-        self.body.get_style_context().add_class("folio-ribbon")
+        self.body.get_style_context().add_class("bpss-ribbon")
         self.controls = []
         self.button = None
         self._groups = 0
@@ -619,7 +619,7 @@ class Tab:
         self.groups.append(group)
         if self._groups:
             sep = Gtk.Box()
-            sep.get_style_context().add_class("folio-sep")
+            sep.get_style_context().add_class("bpss-sep")
             self.body.pack_start(sep, False, False, 0)
         self.body.pack_start(group, False, False, 0)
         self._groups += 1
@@ -644,7 +644,7 @@ class Ribbon(Gtk.Box):
         self.set_vexpand(False)       # groups expand inside; the ribbon doesn't
 
         self.tabbar = Gtk.Box(spacing=0)
-        self.tabbar.get_style_context().add_class("folio-tabs")
+        self.tabbar.get_style_context().add_class("bpss-tabs")
         self.pack_start(self.tabbar, False, False, 0)
         self.stack = Gtk.Stack()
         self.stack.set_transition_type(Gtk.StackTransitionType.NONE)
@@ -657,7 +657,7 @@ class Ribbon(Gtk.Box):
         self.pack_start(self.revealer, False, False, 0)
         self.file_button = Gtk.Button(label="File")
         self.file_button.set_relief(Gtk.ReliefStyle.NONE)
-        self.file_button.get_style_context().add_class("folio-tab")
+        self.file_button.get_style_context().add_class("bpss-tab")
         self.file_button.get_style_context().add_class("file")
         self.file_button.connect("clicked", lambda *_: self.emit("file-clicked"))
         self.file_button.keytip = "F"
@@ -677,7 +677,7 @@ class Ribbon(Gtk.Box):
         b = self.make_tab_button(tab)
         b.set_relief(Gtk.ReliefStyle.NONE)
         b.set_focus_on_click(False)
-        b.get_style_context().add_class("folio-tab")
+        b.get_style_context().add_class("bpss-tab")
         if tab.contextual:
             b.get_style_context().add_class("contextual")
             b.set_no_show_all(True)
@@ -693,7 +693,7 @@ class Ribbon(Gtk.Box):
             self.select(tab)
 
     def make_tab_button(self, tab):
-        """The button for a tab (an app may want a different kind, e.g. Folio Draw's toggles)."""
+        """The button for a tab (an app may want a different kind, e.g. Paint's toggles)."""
         return Gtk.Button(label=getattr(tab, "label", tab.name))
 
     def building(self, tab):

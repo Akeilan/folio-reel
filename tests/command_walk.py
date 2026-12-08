@@ -1,11 +1,11 @@
-# Every command on Folio Reel's ribbon and in its menus, with a video clip, a music clip, a title
+# Every command on Video Editor's ribbon and in its menus, with a video clip, a music clip, a title
 # and nothing selected; every dialog answered OK, then Cancel. Nothing may raise or say
 # "isn't available".
 import os
 import sys
 import traceback
 
-exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"]),
+exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"]),
                        "uicommon.py")).read())
 
 ERRORS = []
@@ -31,7 +31,7 @@ SKIP = {"close", "new", "open", "save", "save-as", "record-screen", "record-wind
 
 
 def commands():
-    from folio_reel.ribbon_defs import Cmd
+    from bpss_video.ribbon_defs import Cmd
     out = []
     for c in win.ribbon.controls:
         a = getattr(c, "action", None)

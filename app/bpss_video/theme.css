@@ -1,0 +1,462 @@
+/* Video Editor — window chrome (shared look with the suite; accent navy blue). Light theme; dark overrides at the end. */
+@define-color theme_selected_bg_color #1f3a68;
+@define-color selected_bg_color #1f3a68;
+@define-color accent_color #1f3a68;
+@define-color accent_bg_color #1f3a68;
+@define-color accent #1f3a68;
+@define-color accent_dark #142849;
+@define-color title_bg #1f3a68;
+@define-color title_fg #ffffff;
+/* navy is dark: text on it is white */
+@define-color accent_text #1f3a68;
+@define-color ribbon_bg #f3f3f3;
+@define-color ribbon_fg #262626;
+@define-color ribbon_line #d6d6d6;
+@define-color caption_fg #666666;
+@define-color hover_bg #e1e1e1;
+@define-color press_bg #c8c8c8;
+@define-color checked_bg #d7e0f0;
+@define-color canvas_bg #e6e6e6;
+@define-color status_bg #f3f3f3;
+@define-color status_fg #444444;
+@define-color backstage_bg #ffffff;
+@define-color backstage_nav #1f3a68;
+
+/* ---------- chrome typeface: compact, like a desktop office suite ---------- */
+.bpss-ribbon, .bpss-tabs, .bpss-status, .bpss-titlebar, .bpss-backstage,
+.bpss-pane, .bpss-dialog, .bpss-eqbar, popover, menu, .bpss-menu {
+  font-family: "Segoe UI", "Noto Sans", "Open Sans", "Ubuntu", sans-serif;
+  font-size: 9pt;
+}
+.bpss-tab { font-size: 9.5pt; }
+
+/* ---------- title bar ---------- */
+.bpss-titlebar {
+  background: @title_bg;
+  color: @title_fg;
+  min-height: 34px;
+  padding: 0 4px;
+  border: none;
+  box-shadow: none;
+}
+.bpss-titlebar label.title { color: @title_fg; font-weight: normal; }
+.bpss-titlebar button {
+  background: transparent; border: none; box-shadow: none; color: @title_fg;
+  border-radius: 0; min-height: 30px; min-width: 30px; padding: 0 4px;
+}
+.bpss-titlebar button:hover { background: alpha(#ffffff, 0.18); }
+.bpss-titlebar button:active { background: alpha(#ffffff, 0.25); }
+.bpss-titlebar button.titlebutton.close:hover { background: #e81123; }
+.bpss-titlebar entry.bpss-search {
+  background: alpha(#ffffff, 0.70); color: #1a1a1a; border: 1px solid alpha(#000000, 0.15);
+  border-radius: 4px; min-height: 24px; padding: 0 8px; box-shadow: none;
+}
+.bpss-titlebar entry.bpss-search:focus { background: #ffffff; color: #222222; }
+.bpss-titlebar image { color: @title_fg; }
+
+/* ---------- ribbon tabs ---------- */
+.bpss-tabs { background: @ribbon_bg; padding: 0 6px; }
+.bpss-tab {
+  background: transparent; border: none; box-shadow: none; border-radius: 0;
+  color: @ribbon_fg; padding: 6px 10px 4px 10px; min-height: 22px;
+  border-bottom: 3px solid transparent;
+}
+.bpss-tab:hover { background: @hover_bg; }
+.bpss-tab.active { border-bottom: 3px solid @accent; color: @accent_text; font-weight: bold; }
+.bpss-tab.file { color: @ribbon_fg; }
+.bpss-tab.contextual { color: @accent_text; }
+
+/* ---------- ribbon body ---------- */
+.bpss-ribbon {
+  background: @ribbon_bg; color: @ribbon_fg;
+  border-bottom: 1px solid @ribbon_line;
+  padding: 2px 4px 0 4px;
+}
+.bpss-group { padding: 1px 4px 0 4px; }
+.bpss-caption { color: @caption_fg; font-size: 0.85em; padding: 1px 0 1px 0; }
+.bpss-sep { background: @ribbon_line; min-width: 1px; margin: 6px 2px 6px 2px; }
+.bpss-launcher { padding: 0 2px; min-height: 0; min-width: 0; }
+
+.bpss-btn {
+  background: transparent; border: 1px solid transparent; box-shadow: none;
+  border-radius: 3px; color: @ribbon_fg; padding: 1px 3px; min-height: 22px; min-width: 22px;
+}
+.bpss-btn:hover { background: @hover_bg; border-color: @hover_bg; }
+.bpss-btn:active { background: @press_bg; }
+.bpss-btn:checked, .bpss-btn.checked { background: @checked_bg; border-color: #9db0d4; }
+.bpss-btn:disabled { opacity: 0.45; }
+.bpss-btn.large { padding: 3px 4px 2px 4px; min-width: 44px; }
+.bpss-btn.large label { font-size: 0.92em; }
+.bpss-btn.small label { font-size: 0.92em; }
+.bpss-btn.arrow { padding: 0 1px; min-width: 12px; }
+.bpss-split { border-radius: 3px; }
+.bpss-split:hover { box-shadow: inset 0 0 0 1px @hover_bg; }
+
+.bpss-combo entry, .bpss-combo button {
+  min-height: 22px; padding-top: 0; padding-bottom: 0; border-radius: 2px;
+}
+.bpss-combo entry { background: #ffffff; }
+
+/* style gallery */
+.bpss-gallery { background: #ffffff; border: 1px solid @ribbon_line; }
+.bpss-style {
+  background: #ffffff; border: 1px solid transparent; border-radius: 0;
+  box-shadow: none; padding: 2px 6px; min-width: 84px; min-height: 54px;
+}
+.bpss-style:hover { border-color: #9db0d4; background: #eef2f9; }
+.bpss-style.current { border-color: @accent; background: #e3eaf6; }
+.bpss-style label.name { font-size: 0.8em; color: @caption_fg; }
+.bpss-styleset { border: none; background: transparent; }
+.bpss-styleset .bpss-style { min-width: 0; min-height: 0; padding: 2px;
+  border: 1px solid #d4d4d4; margin: 1px; }
+.bpss-styleset .bpss-style:hover { border-color: #9db0d4; }
+.bpss-styleset .bpss-style.current { border: 2px solid @accent; }
+
+/* ---------- document canvas ---------- */
+.bpss-canvas { background: @canvas_bg; }
+
+/* ---------- status bar ---------- */
+.bpss-status { background: @status_bg; color: @status_fg; border-top: 1px solid @ribbon_line;
+  padding: 0 8px; min-height: 24px; font-size: 0.88em; }
+.bpss-status button { background: transparent; border: none; box-shadow: none; border-radius: 2px;
+  padding: 0 6px; min-height: 20px; color: @status_fg; }
+.bpss-status button:hover { background: @hover_bg; }
+.bpss-status button:checked { background: @checked_bg; }
+.bpss-status scale { min-width: 110px; padding: 0; }
+
+/* ---------- KeyTips ---------- */
+.bpss-keytip {
+  background: #3a3a3a; color: #ffffff; font-weight: bold; font-size: 0.8em;
+  padding: 0 4px; border-radius: 2px; border: 1px solid #222222;
+}
+
+/* ---------- backstage (File) ---------- */
+.bpss-backstage { background: @backstage_bg; }
+.bpss-bs-nav { background: @backstage_nav; padding-top: 6px; padding-bottom: 8px; }
+.bpss-bs-navbtn {
+  background: transparent; color: #ffffff; border: none; box-shadow: none; border-radius: 0;
+  padding: 9px 22px; min-height: 22px; font-size: 1.04em;
+}
+.bpss-bs-navbtn label { color: #ffffff; }
+.bpss-bs-navbtn image { color: #ffffff; }
+.bpss-bs-navbtn.back { padding: 12px 18px; }
+.bpss-bs-navbtn:hover { background: alpha(#ffffff, 0.14); }
+.bpss-bs-navbtn.active { background: alpha(#000000, 0.25); }
+.bpss-bs-sep { background: alpha(#ffffff, 0.18); min-height: 1px; margin: 4px 20px; }
+.bpss-bs-body { background: #ffffff; }
+.bpss-bs-title { font-size: 2.15em; font-weight: 300; color: #262626; margin-bottom: 8px; }
+.bpss-bs-cardtitle { font-size: 1.18em; font-weight: 600; color: #262626; padding-top: 6px; }
+.bpss-bs-docname { font-size: 1.5em; font-weight: 300; }
+.bpss-bs-tile { background: transparent; border: 1px solid transparent; border-radius: 0;
+  box-shadow: none; padding: 6px; }
+.bpss-bs-tile:hover { background: #f2f5fa; border-color: #b9c7e2; }
+.bpss-bs-thumb { background: #ffffff; border: 1px solid #c8c8c8;
+  box-shadow: 0 1px 3px alpha(#000000, 0.18); }
+.bpss-bs-list { background: transparent; }
+.bpss-bs-list row { padding: 2px 6px; border-radius: 0; }
+.bpss-bs-list row:hover { background: #eef2f9; }
+.bpss-bs-filename { font-weight: 600; }
+.bpss-bs-place { background: transparent; border: 1px solid transparent; box-shadow: none;
+  border-radius: 0; padding: 8px 12px; }
+.bpss-bs-place:hover { background: #eef2f9; }
+.bpss-bs-card { padding: 10px 0; }
+.bpss-bs-card button { background: #ffffff; border: 1px solid #c8c8c8; border-radius: 2px;
+  box-shadow: none; }
+.bpss-bs-card button:hover { background: #eaf0f8; border-color: #9db0d4; }
+.bpss-bs-propentry { background: transparent; border: 1px solid transparent; box-shadow: none;
+  padding: 0 2px; min-height: 22px; }
+.bpss-bs-propentry:hover, .bpss-bs-propentry:focus { border-color: #c8c8c8; background: #ffffff; }
+.bpss-bs-preview { background: #e8e8e8; border-left: 1px solid #d6d6d6; }
+.bpss-bs-printbtn { background: #ffffff; border: 1px solid #c8c8c8; border-radius: 2px; }
+.bpss-bs-printbtn:hover { background: #eaf0f8; border-color: #9db0d4; }
+.bpss-backstage combobox button, .bpss-backstage entry { border-radius: 2px; }
+button.suggested-action { background-image: none; background-color: @accent; color: #ffffff; border-color: @accent_dark; }
+.bpss-backstage button.suggested-action { background: @accent; color: #ffffff;
+  border-color: @accent_dark; }
+.bpss-backstage link, .bpss-backstage button.link { color: @accent_text; }
+
+/* ---------- task panes ---------- */
+.bpss-pane-slot { background: #ffffff; }
+.bpss-pane { background: #ffffff; border-left: 1px solid @ribbon_line;
+  border-right: 1px solid @ribbon_line; padding: 4px 10px 10px 10px; }
+.bpss-pane-title { font-size: 1.3em; padding: 6px 0 4px 0; color: #262626; }
+.bpss-pane treeview { background: #ffffff; }
+.bpss-pane treeview:selected { background: #d7e0f0; color: #1a1a1a; }
+.bpss-pane list, .bpss-pane list row { background: #ffffff; }
+.bpss-pane list row:hover { background: #eef2f9; }
+.bpss-pane button { border-radius: 2px; }
+.bpss-navtabs button { background: transparent; border: none; border-bottom: 3px solid transparent;
+  border-radius: 0; box-shadow: none; padding: 4px 6px; }
+.bpss-navtabs button:checked { border-bottom-color: @accent; color: @accent_text; background: transparent; }
+.bpss-editor-word { font-size: 1.25em; padding: 6px 0; }
+.bpss-comment-card { border-left: 3px solid @accent; margin: 4px 0; background: #f7f9fc; }
+
+/* ---------- dialogs ---------- */
+.bpss-dialog { background: #f3f3f3; }
+.bpss-dialog notebook header { background: #f3f3f3; border-bottom-color: #d6d6d6; }
+.bpss-dialog notebook tab { padding: 4px 12px; min-height: 22px; }
+.bpss-dialog notebook tab:checked { box-shadow: inset 0 -2px @accent; }
+.bpss-dialog notebook stack { background: #f3f3f3; }
+.bpss-dialog spinbutton button { min-width: 16px; padding: 0 2px; min-height: 0; }
+.bpss-dialog spinbutton entry, .bpss-dialog entry { min-height: 24px; padding-top: 0;
+  padding-bottom: 0; border-radius: 2px; }
+.bpss-dialog button { min-height: 24px; padding: 2px 14px; border-radius: 2px; }
+.bpss-dialog combobox button { padding: 2px 8px; }
+.bpss-default, button.bpss-default { background-image: none; background-color: @accent;
+  color: #ffffff; border: 1px solid @accent_dark; min-width: 72px; }
+.bpss-default:hover { background-color: @accent_dark; }
+.bpss-default label { color: #ffffff; }
+.bpss-dialog treeview { background: #ffffff; }
+.bpss-dialog treeview:selected { background: #d7e0f0; color: #1a1a1a; }
+.bpss-linkbar radiobutton, .bpss-linkbar button { min-width: 92px; min-height: 64px;
+  border-radius: 0; }
+.bpss-charmap { background: #ffffff; }
+.bpss-charmap:selected { background: @accent; color: #ffffff; }
+.bpss-symbol { min-width: 26px; min-height: 26px; padding: 0; border-radius: 0;
+  font-size: 1.2em; background: #ffffff; border: 1px solid #dcdcdc; box-shadow: none; }
+.bpss-symbol:hover { background: #eaf0f8; border-color: #9db0d4; }
+.bpss-popover-title { font-weight: 600; padding: 2px 4px; }
+.bpss-gallery-head { background: #ececec; padding: 3px 6px; color: #444444; }
+.bpss-eq-item { border-radius: 0; padding: 4px; border: 1px solid transparent; }
+.bpss-eq-item:hover { background: #eaf0f8; border-color: #9db0d4; }
+.bpss-menu menuitem { padding: 4px 14px 4px 6px; }
+
+/* ---------- swatches, grids ---------- */
+.bpss-swatch { min-width: 16px; min-height: 16px; padding: 0; border-radius: 0;
+  border: 1px solid alpha(#000000, 0.15); box-shadow: none; }
+.bpss-swatch:hover { border-color: #2a4a80; }
+.bpss-gridcell { min-width: 16px; min-height: 16px; padding: 0; border-radius: 0;
+  background: #ffffff; border: 1px solid #c8c8c8; box-shadow: none; }
+.bpss-gridcell.on { background: #b9c7e2; border-color: #3d5f99; }
+
+/* ---------- equation bar ---------- */
+.bpss-eqbar { background: #fbfbfb; border-bottom: 1px solid @ribbon_line; padding: 4px 8px; }
+.bpss-eq-entry { font-family: "Latin Modern Math", "DejaVu Math TeX Gyre", serif;
+  font-size: 1.15em; min-height: 28px; border-radius: 2px; }
+.bpss-eq-error { color: #a4262c; font-size: 0.85em; padding-left: 36px; }
+
+/* ---------- Office themes ---------- */
+.theme-darkgray .bpss-ribbon, .theme-darkgray .bpss-tabs, .theme-darkgray .bpss-status
+  { background: #444444; color: #f0f0f0; }
+.theme-darkgray .bpss-btn, .theme-darkgray .bpss-tab, .theme-darkgray .bpss-caption,
+.theme-darkgray .bpss-status button { color: #f0f0f0; }
+.theme-darkgray .bpss-btn:hover, .theme-darkgray .bpss-tab:hover { background: #5a5a5a; }
+.theme-darkgray .bpss-canvas { background: #666666; }
+.theme-darkgray .bpss-titlebar { background: #262626; }
+.theme-black .bpss-ribbon, .theme-black .bpss-tabs, .theme-black .bpss-status
+  { background: #262626; color: #f0f0f0; }
+.theme-black .bpss-btn, .theme-black .bpss-tab, .theme-black .bpss-caption,
+.theme-black .bpss-status button { color: #f0f0f0; }
+.theme-black .bpss-btn:hover, .theme-black .bpss-tab:hover { background: #3c3c3c; }
+.theme-black .bpss-canvas { background: #1f1f1f; }
+.theme-black .bpss-titlebar { background: #000000; }
+.theme-white .bpss-titlebar { background: #ffffff; color: #262626; }
+.theme-white .bpss-titlebar label.title, .theme-white .bpss-titlebar button { color: #262626; }
+.theme-white .bpss-ribbon, .theme-white .bpss-tabs { background: #ffffff; }
+
+popover.bpss-keytip-pop { padding: 0; border: none; background: transparent; box-shadow: none; }
+
+/* ---------- comment balloons ---------- */
+.bpss-balloon { background: #ffffff; border: 1px solid #d4d4d4; border-left: 3px solid #c0504d;
+  border-radius: 3px; padding: 6px 8px; box-shadow: 0 1px 3px alpha(#000000, 0.15); }
+.bpss-balloon.active { border-color: #1f3a68; border-left-color: #1f3a68; }
+.bpss-balloon.resolved { opacity: 0.6; }
+.bpss-balloon.revision { border-left-color: #b0141c; padding: 3px 6px; }
+.bpss-avatar { background: #c0504d; color: #ffffff; border-radius: 12px; min-width: 24px;
+  min-height: 24px; font-size: 0.8em; font-weight: bold; }
+.bpss-balloon-btn { padding: 0 6px; min-height: 20px; font-size: 0.85em; color: #1f3a68; }
+
+.bpss-titlebar button.bpss-qat-arrow { min-width: 14px; padding: 0 1px; }
+.bpss-undo-sel { background: #d7e0f0; }
+
+.bpss-status button.bpss-proof-errors image { color: #c00000; }
+
+/* compact spin boxes on the ribbon */
+.bpss-ribbon spinbutton { min-height: 20px; }
+.bpss-ribbon spinbutton entry { min-height: 20px; padding: 0 4px; }
+.bpss-ribbon spinbutton button { min-width: 14px; min-height: 18px; padding: 0 1px;
+  border: none; background: transparent; box-shadow: none; }
+.bpss-ribbon spinbutton button:hover { background: @hover_bg; }
+.bpss-ribbon spinbutton button image { -gtk-icon-transform: scale(0.65); }
+
+.bpss-ruler { background: #f3f3f3; }
+
+/* Paste Options button */
+.bpss-pasteopts { background: #ffffff; border: 1px solid #c8c8c8; border-radius: 2px;
+  padding: 0 3px; min-height: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.15); }
+.bpss-pasteopts label { font-size: 0.85em; }
+.bpss-pasteopts:hover { background: #eef2f9; border-color: #9db0d4; }
+
+/* ScreenTips */
+tooltip, tooltip.background { background-color: #ffffff; color: #262626;
+  border: 1px solid #c6c6c6; border-radius: 0; box-shadow: 1px 2px 4px rgba(0,0,0,0.18); }
+tooltip label { color: #262626; padding: 3px 4px; font-size: 9pt;
+  font-family: "Segoe UI", "Noto Sans", "Open Sans", "Ubuntu", sans-serif; }
+tooltip * { background-color: transparent; }
+
+.bpss-layoutopts { background: #ffffff; border: 1px solid #c8c8c8; border-radius: 2px;
+  padding: 2px; min-height: 0; min-width: 0; box-shadow: 0 1px 2px rgba(0,0,0,0.15); }
+.bpss-layoutopts:hover { background: #eef2f9; border-color: #9db0d4; }
+
+/* message bar (Marked as Final, autosaved versions) */
+.bpss-msgbar { background: #e3eaf6; border-bottom: 1px solid #b9c7e2; padding: 4px 12px;
+  min-height: 30px; }
+.bpss-msgbar label { color: #323130; }
+.bpss-msgbar button { padding: 1px 10px; background: #ffffff; border: 1px solid #c8c8c8;
+  border-radius: 2px; }
+.bpss-pin { padding: 2px; min-width: 0; min-height: 0; opacity: 0.0; }
+.bpss-bs-list row:hover .bpss-pin, .bpss-pin.pinned { opacity: 1.0; }
+
+/* Read Aloud player */
+.bpss-readaloud { background: #ffffff; border: 1px solid #c8c8c8; border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.18); padding: 2px; }
+/* Outline view */
+.bpss-outline { font-size: 11pt; }
+.bpss-outline:selected { background: #e3eaf6; color: #000; }
+
+/* ---------- equation symbol gallery ---------- */
+.bpss-symgallery { margin-top: 2px; }
+.bpss-symcell { min-width: 22px; min-height: 22px; padding: 0; margin: 0; border-radius: 0;
+  border: 1px solid transparent; background: #ffffff; box-shadow: none;
+  font-family: "Latin Modern Math", "DejaVu Serif", serif; font-size: 13px; }
+.bpss-symcell:hover { background: #eaf0f8; border-color: #9db0d4; }
+.bpss-gallery-side { border-left: 1px solid @ribbon_line; }
+.bpss-gallery-arrow { min-width: 14px; min-height: 18px; padding: 0 1px; border-radius: 0; }
+.bpss-symcat { margin: 1px; }
+
+/* ---------- resume reading ---------- */
+.bpss-resume { background: #ffffff; border: 1px solid #c6c6c6; border-radius: 0;
+  box-shadow: 1px 2px 6px rgba(0,0,0,0.2); padding: 8px 12px; }
+.bpss-resume:hover { background: #eef2f9; border-color: #9db0d4; }
+
+/* ---------- full-screen mode bar ---------- */
+.bpss-autohide { background: @title_bg; }
+.bpss-autohide button, .bpss-autohide button label { color: @title_fg; padding: 0 8px;
+  min-height: 0; font-size: 8pt; }
+.bpss-autohide button:hover { background: alpha(white, 0.15); }
+
+/* ---------- Read Mode ---------- */
+.bpss-readbar { background: #f7f7f7; border-bottom: 1px solid #dddddd; padding: 2px 6px; }
+.bpss-readbar button, .bpss-readbar button label { color: #333333; font-size: 10pt; }
+.bpss-readfoot { background: #f7f7f7; border-top: 1px solid #dddddd; min-height: 24px; }
+.bpss-readfoot label { color: #555555; font-size: 9pt; }
+
+/* ---------- search box suggestions ---------- */
+button.bpss-search-current { background: alpha(@theme_selected_bg_color, 0.18); }
+
+/* ---------- light chrome whatever the desktop theme ----------
+   The ribbon, status bar, galleries, menus and pop-ups are light surfaces: under a dark
+   desktop theme their text, fields, drop-down buttons, spin buttons and check boxes would
+   otherwise take the theme's light text and dark buttons. */
+.bpss-ribbon, .bpss-tabs, .bpss-status, .bpss-gallery, .bpss-minibar,
+.bpss-ribbon label, .bpss-tabs label, .bpss-status label, .bpss-gallery label,
+.bpss-style label, .bpss-ribbon checkbutton label, .bpss-ribbon radiobutton label,
+.bpss-ribbon checkbutton, .bpss-ribbon radiobutton { color: #262626; }
+.bpss-tab.active, .bpss-tab.active label { color: @accent_text; }
+.bpss-tab.contextual, .bpss-tab.contextual label { color: @accent_text; }
+.bpss-style label.name { color: @caption_fg; }
+.bpss-ribbon image, .bpss-tabs image, .bpss-status image, .bpss-gallery image { color: #444444; }
+.bpss-ribbon entry, .bpss-ribbon spinbutton, .bpss-ribbon spinbutton entry,
+.bpss-ribbon combobox entry, .bpss-combo entry, .bpss-minibar entry, .bpss-status entry {
+  color: #1a1a1a; background-color: #ffffff; background-image: none; caret-color: #1a1a1a;
+  border: 1px solid #c8c8c8; box-shadow: none; text-shadow: none; }
+.bpss-ribbon spinbutton entry, .bpss-ribbon combobox entry, .bpss-combo entry { border: none; }
+.bpss-ribbon entry:focus, .bpss-combo entry:focus { border-color: @accent; }
+.bpss-ribbon entry:disabled, .bpss-ribbon spinbutton:disabled { color: #8a8a8a; background-color: #f6f6f6; }
+.bpss-ribbon entry selection, .bpss-combo entry selection, .bpss-minibar entry selection {
+  background-color: @accent; color: #ffffff; }
+.bpss-ribbon combobox button, .bpss-combo button, .bpss-ribbon spinbutton button,
+.bpss-minibar combobox button, .bpss-minibar spinbutton button {
+  color: #262626; background-color: #ffffff; background-image: none; border: 1px solid #c8c8c8;
+  box-shadow: none; text-shadow: none; }
+.bpss-ribbon combobox button:hover, .bpss-combo button:hover, .bpss-ribbon spinbutton button:hover,
+.bpss-minibar combobox button:hover { background-color: @hover_bg; }
+.bpss-ribbon check:not(:checked):not(:indeterminate), .bpss-ribbon radio:not(:checked) {
+  background-image: none; background-color: #ffffff; border: 1px solid #8a8a8a; }
+.bpss-ribbon check:checked, .bpss-ribbon radio:checked {
+  background-image: none; background-color: @accent; border: 1px solid @accent_dark; color: #1a1a1a; }
+
+/* menus and pop-ups */
+popover, popover.background, menu, .menu, .bpss-menu, .context-menu {
+  background-color: #ffffff; background-image: none; color: #262626; border-color: #c6c6c6; }
+popover > contents, popover.background > contents { background-color: #ffffff; color: #262626; }
+popover label, menu label, menuitem label, popover modelbutton, popover check, popover radio,
+popover checkbutton, popover radiobutton { color: #262626; }
+popover image, menu image { color: #444444; }
+popover button { background-image: none; text-shadow: none; box-shadow: none; }
+popover button.flat { background-color: transparent; border-color: transparent; color: #262626; }
+popover button.flat:hover, popover modelbutton:hover { background-color: #e3eaf6; }
+popover button:not(.flat):not(.bpss-swatch):not(.suggested-action):not(.bpss-default):not(.bpss-style) {
+  color: #262626; }
+menu menuitem:hover, .menu menuitem:hover { background-color: #e3eaf6; }
+menu menuitem:hover label { color: #1a1a1a; }
+popover label:disabled, menu menuitem:disabled label, popover button:disabled label { color: #9a9a9a; }
+popover separator, menu separator { background-color: #d6d6d6; color: #d6d6d6; }
+popover entry, popover spinbutton, popover spinbutton entry, popover textview text {
+  color: #1a1a1a; background-color: #ffffff; background-image: none; border: 1px solid #c8c8c8;
+  caret-color: #1a1a1a; }
+popover entry selection { background-color: @accent; color: #ffffff; }
+popover check:not(:checked):not(:indeterminate), popover radio:not(:checked) {
+  background-image: none; background-color: #ffffff; border: 1px solid #8a8a8a; }
+
+/* ---------- readable on orange (Show) ---------- */
+.bpss-titlebar entry.bpss-search image, .bpss-titlebar entry.bpss-search { color: #1a1a1a; }
+.bpss-titlebar button.titlebutton { color: #1a1a1a; }
+.bpss-titlebar button.titlebutton.close:hover image { color: #ffffff; }
+.bpss-bs-sep { background: alpha(#000000, 0.25); }
+.bpss-bs-navbtn:hover { background: alpha(#ffffff, 0.18); }
+.bpss-bs-navbtn.active { background: alpha(#ffffff, 0.45); }
+.bpss-bs-navbtn.active label { font-weight: bold; }
+
+/* ---------- X2-01: the app's own text colours, whatever the desktop theme ---------- */
+.bpss-backstage, .bpss-bs-body, .bpss-backstage button, .bpss-backstage checkbutton,
+.bpss-backstage radiobutton, .bpss-backstage entry, .bpss-backstage combobox button { color: #262626; }
+.bpss-bs-nav, .bpss-bs-navbtn, .bpss-bs-navbtn label, .bpss-bs-navbtn image { color: #ffffff; }
+.bpss-titlebar, .bpss-titlebar button, .bpss-titlebar label { color: @title_fg; }
+.bpss-status, .bpss-status button, .bpss-status label { color: @status_fg; }
+.bpss-backstage button:not(.flat):not(.suggested-action):not(.link) { background: #ffffff; background-image: none;
+  border: 1px solid #c8c8c8; box-shadow: none; }
+.bpss-backstage button:not(.flat):not(.suggested-action):not(.link):hover { background: #f0f0f0; }
+.bpss-backstage entry { background: #ffffff; background-image: none; border: 1px solid #c8c8c8; box-shadow: none; }
+.bpss-backstage list, .bpss-backstage list row { background-color: transparent; }
+.bpss-backstage .dim-label { color: #6a6a6a; }
+/* X2-01: dialogs and the app's other windows keep their own colours on any desktop theme */
+.bpss-dialog, .bpss-dialog notebook, .bpss-dialog notebook header, .bpss-dialog notebook stack { color: #262626; }
+.bpss-dialog notebook tab { color: #262626; background: transparent; }
+.bpss-dialog button:not(.bpss-default):not(.suggested-action):not(.flat):not(.bpss-symbol):not(.bpss-symcell),
+.bpss-dialog combobox button, .bpss-dialog spinbutton button {
+  background-color: #fdfdfd; background-image: none; color: #262626; border: 1px solid #c8c8c8; box-shadow: none; }
+.bpss-dialog button:not(.bpss-default):not(.suggested-action):not(.flat):hover { background-color: #e8e8e8; }
+.bpss-dialog button.flat { color: #262626; }
+.bpss-dialog button.suggested-action { background-image: none; background-color: @accent; color: #ffffff;
+  border: 1px solid @accent_dark; }
+.bpss-dialog button.suggested-action label { color: #ffffff; }
+.bpss-dialog entry, .bpss-dialog spinbutton, .bpss-dialog spinbutton entry, .bpss-dialog textview,
+.bpss-dialog textview text { background-color: #ffffff; background-image: none; color: #262626;
+  border-color: #c8c8c8; caret-color: #262626; }
+.bpss-dialog checkbutton, .bpss-dialog radiobutton, .bpss-dialog check, .bpss-dialog radio { color: #262626; }
+.bpss-dialog check, .bpss-dialog radio { background-color: #ffffff; border: 1px solid #8a8a8a; }
+.bpss-dialog check:checked, .bpss-dialog radio:checked { background-color: @accent; border-color: @accent_dark; color: #1a1a1a; }
+.bpss-dialog treeview, .bpss-dialog list, .bpss-dialog list row, .bpss-dialog flowbox,
+.bpss-dialog flowboxchild, .bpss-dialog viewport { color: #262626; }
+.bpss-dialog list, .bpss-dialog treeview { background-color: #ffffff; }
+.bpss-dialog list row:selected, .bpss-dialog flowboxchild:selected { background-color: #d7e0f0; color: #1a1a1a; }
+.bpss-dialog .dim-label { color: #6a6a6a; }
+.bpss-dialog label:disabled, .bpss-dialog button:disabled, .bpss-dialog button:disabled label { color: #a0a0a0; }
+.bpss-dialog scale trough { background-color: #d6d6d6; }
+popover, popover.background, menu, .menu, .context-menu { background-color: #ffffff; color: #262626; }
+popover label, menu menuitem, menu menuitem label { color: #262626; }
+menu menuitem:hover { background-color: #d7e0f0; }
+menu menuitem:disabled label, popover label:disabled { color: #a0a0a0; }
+tooltip, tooltip.background { background-color: #ffffff; color: #262626; border: 1px solid #c8c8c8; }
+tooltip label { color: #262626; }
+.bpss-dialog list row:not(:selected) { background-color: transparent; background-image: none; }
+.bpss-dialog list row:not(:selected):hover { background-color: #eef2f9; }
+/* X3-05: dialogs' own title bars (client-side, as on Wayland) in the app's colours, not the desktop theme's */
+headerbar.default-decoration, .titlebar.default-decoration, messagedialog .titlebar, .bpss-dialog headerbar, .bpss-dialog .titlebar {
+  background-color: #f3f3f3; background-image: none; color: #262626; border-color: #c8c8c8; box-shadow: none; }
+headerbar.default-decoration label, .titlebar.default-decoration label, messagedialog .titlebar label,
+headerbar.default-decoration .title, .titlebar.default-decoration .title { color: #262626; }
+headerbar.default-decoration button.titlebutton, .titlebar.default-decoration button.titlebutton {
+  color: #262626; background-color: transparent; background-image: none; border-color: transparent; box-shadow: none; }
+headerbar.default-decoration button.titlebutton:hover, .titlebar.default-decoration button.titlebutton:hover { background-color: #e1e1e1; }

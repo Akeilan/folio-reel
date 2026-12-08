@@ -21,7 +21,7 @@ if not os.environ.get("PYTHONPATH"):
 T = tempfile.mkdtemp(prefix="reel_b9_")
 os.environ["XDG_CACHE_HOME"] = os.path.join(T, "cache")
 os.environ["XDG_STATE_HOME"] = os.path.join(T, "state")
-from folio_reel import engine, model, recovery, subtitles  # noqa: E402
+from bpss_video import engine, model, recovery, subtitles  # noqa: E402
 
 N = [0]
 FAILS = []
@@ -525,7 +525,7 @@ for fmt, least in (("mp4", 8000000), ("webm", 2000000)):
     out, ok, ex = export(p, "busy." + fmt, "1080p")
     check(ok and rate_of(out) > least, "a detailed 1080p film gets the bitrate its picture needs (%s)" % fmt.upper(), rate_of(out))
 mem = os.path.join(T, "mem.py")
-open(mem, "w").write("import resource, sys\nsys.path[:0] = %r\nfrom folio_reel import engine, model\n"
+open(mem, "w").write("import resource, sys\nsys.path[:0] = %r\nfrom bpss_video import engine, model\n"
                      "p = model.Project(model.new_project(1920, 1080, 30))\n"
                      "p.add_clip('video', p.add_media(engine.probe(%r)))\np.add_clip('titles', 'caption', text='Over the film')\n"
                      "ok = engine.Exporter(p, %r, 'mp4', '4k').run_sync(600)\n"
@@ -694,7 +694,7 @@ if not os.path.exists(spillf):
     # a green screen with a grey subject tinted green by it, as light off a screen does
     ff("-f", "lavfi", "-t", "2", "-i", "color=c=0x00ff00:s=640x360:r=25", "-f", "lavfi", "-t", "2", "-i", "color=c=0xb4c890:s=320x180:r=25",
        "-filter_complex", "[0:v][1:v]overlay=160:90", "-c:v", "libx264", "-preset", "veryfast", "-crf", "10", "-pix_fmt", "yuv444p", spillf)
-from folio_reel import despill  # noqa: E402
+from bpss_video import despill  # noqa: E402
 check(despill.available(), "R4-02: the spill remover is there (GStreamer's Python bindings and numpy)")
 for amount in (0.0, 1.0):
     p = proj(640, 360, 25)
@@ -782,7 +782,7 @@ check(recovery.pending() == [], "and is gone once dealt with")
 
 # ---------------------------------------------------------------- R9-33: the command line
 APP = os.environ.get("REEL_CMD")
-CMD = [APP] if APP else [sys.executable, "-m", "folio_reel"]
+CMD = [APP] if APP else [sys.executable, "-m", "bpss_video"]
 ENV = dict(os.environ)
 if not APP:
     ENV["PYTHONPATH"] = os.path.join(HERE, "..", "app")

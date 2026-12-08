@@ -1,5 +1,5 @@
-"""Icons: Folio's own SVGs (folio_deliver/icons), then the open-licensed Colibre set
-(MPL 2.0 / CC BY-SA 4.0) shipped with Show, its blues deepened to Reel's navy."""
+"""Icons: the app's own SVGs (bpss_video/icons), then the open-licensed Colibre set
+(MPL 2.0 / CC BY-SA 4.0) shipped with Presentations, its blues deepened to the app's navy."""
 import os
 import re
 import weakref
@@ -55,7 +55,7 @@ def _resolve(name):
     return name
 
 
-_LOG = os.environ.get("FOLIO_ICON_LOG")
+_LOG = os.environ.get("BPSS_ICON_LOG")
 
 
 # Dark mode: the icons' ink and bodies are recoloured so they read on the dark ribbon: greys are
@@ -226,7 +226,7 @@ def image(name, size):
         img.set_pixel_size(size)
         return img
     img = Gtk.Image.new_from_pixbuf(pb)
-    img._folio_icon = (name, size)
+    img._bpss_icon = (name, size)
     _images.add(img)
     return img
 
@@ -235,7 +235,7 @@ def restyle():
     """After switching light/dark: every icon made by image() is drawn again in the new colours."""
     for img in list(_images):
         try:
-            name, size = img._folio_icon
+            name, size = img._bpss_icon
             pb = pixbuf(name, size)
             if pb is not None:
                 img.set_from_pixbuf(pb)

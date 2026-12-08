@@ -1,8 +1,8 @@
-"""What differs between Linux and Windows, in one place for every Folio app. Each app carries its
-own copy (folio_os.py beside its other modules); this one in Folio Studio is the original.
+"""What differs between Linux and Windows, in one place for every suite app. Each app carries its
+own copy (bpss_os.py beside its other modules); this one in Basic Productivity Software Suite is the original.
 
 On Linux everything here does what the apps did before: xdg-open, xdg-email, /usr/share, CUPS.
-On Windows (the suite built with MSYS2, see Folio Studio's windows/ folder) the same calls go to
+On Windows (the suite built with MSYS2, see Basic Productivity Software Suite's windows/ folder) the same calls go to
 the shell, MAPI and the folders the installer puts beside the program."""
 import os
 import shutil
@@ -15,9 +15,9 @@ EXT_MODULE = ".pyd" if WINDOWS else ".so"
 
 
 def root():
-    """Windows: the folder Folio Studio is installed in (FOLIO_ROOT, set by the launcher).
+    """Windows: the folder Basic Productivity Software Suite is installed in (BPSS_ROOT, set by the launcher).
     Linux: None."""
-    return os.environ.get("FOLIO_ROOT") or None
+    return os.environ.get("BPSS_ROOT") or None
 
 
 def file_uri(path):
@@ -43,11 +43,11 @@ def uri_path(uri):
 
 
 def share_dirs(name):
-    """Where an app's own files are: FOLIO_SHARE when set, <root>/share/<name> on Windows, then
+    """Where an app's own files are: BPSS_SHARE when set, <root>/share/<name> on Windows, then
     /usr/share/<name> and /usr/local/share/<name>. Only the ones that exist."""
     out = []
-    if os.environ.get("FOLIO_SHARE"):
-        out.append(os.environ["FOLIO_SHARE"])
+    if os.environ.get("BPSS_SHARE"):
+        out.append(os.environ["BPSS_SHARE"])
     if root():
         out.append(os.path.join(root(), "share", name))
     out += [os.path.join("/usr/share", name), os.path.join("/usr/local/share", name)]

@@ -12,7 +12,7 @@ gi.require_version("GstBase", "1.0")
 gi.require_version("GstVideo", "1.0")
 from gi.repository import GObject, Gst, GstBase, GstVideo  # noqa: E402
 
-NAME = "foliodespill"
+NAME = "bpssdespill"
 _state = {"tried": False, "ok": False}
 
 
@@ -51,7 +51,7 @@ def _element_class():
     caps = Gst.Caps.from_string("video/x-raw,format=RGBA")
 
     class Despill(GstBase.BaseTransform):
-        __gstmetadata__ = ("Despill", "Filter/Effect/Video", "Takes a chroma key's colour spill off", "Folio Reel")
+        __gstmetadata__ = ("Despill", "Filter/Effect/Video", "Takes a chroma key's colour spill off", "BPSS contributors")
         __gsttemplates__ = (Gst.PadTemplate.new("src", Gst.PadDirection.SRC, Gst.PadPresence.ALWAYS, caps),
                             Gst.PadTemplate.new("sink", Gst.PadDirection.SINK, Gst.PadPresence.ALWAYS, caps))
         __gproperties__ = {

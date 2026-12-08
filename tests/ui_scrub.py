@@ -5,11 +5,11 @@ import tempfile
 import time
 import traceback
 
-exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"]),
+exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"]),
                        "uicommon.py")).read())
 
-from folio_reel import timeline as tlmod
-from folio_reel.model import end_of
+from bpss_video import timeline as tlmod
+from bpss_video.model import end_of
 
 REAL = os.environ.get("REEL_REAL_MEDIA")      # the Product Owner's own clips, when they are to hand
 

@@ -1,15 +1,15 @@
-# Folio Reel, driven as a user would: R4-07 steadying and straightening.
+# Video Editor, driven as a user would: R4-07 steadying and straightening.
 # Run with run_ui.sh ui_steady.py.
 import os
 import tempfile
 import time
 import traceback
 
-exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"]),
+exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"]),
                        "uicommon.py")).read())
 
 import mkshaky  # noqa: E402
-from folio_reel import engine, model as _model  # noqa: E402
+from bpss_video import engine, model as _model  # noqa: E402
 
 try:
     T = tempfile.mkdtemp(prefix="reel_steady_")
@@ -160,7 +160,7 @@ try:
     check(engine.fixed_copy(clips("video")[0]["media"], win.project.clip(clips("video")[0]["id"])) is not None,
           "Render Correction is what renders", win.notice_label.get_text())
 
-    from folio_reel.ribbon_defs import Cmd
+    from bpss_video.ribbon_defs import Cmd
     cmds = set()
     for ctl in win.ribbon.controls:
         a = getattr(ctl, "action", None)

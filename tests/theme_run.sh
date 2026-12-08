@@ -10,6 +10,6 @@ for combo in dark:dark dark:light colour:light; do
   t=${combo%%:*}; f=${combo#*:}
   echo "-- theme $t ${f:+(app $f)}"
   GTK_THEME=$(HOME="$REEL_TEST_HOME" python3 -c "import sys; sys.path.insert(0, '$HERE'); import themecheck; print(themecheck.theme_env('$t')['GTK_THEME'])") \
-    FOLIO_THEME=$f sh "$HERE/$RUN" $S || rc=1
+    BPSS_THEME=$f sh "$HERE/$RUN" $S || rc=1
 done
 exit $rc

@@ -8,7 +8,7 @@ anywhere else.
 
     from . import fontfix; fontfix.install()      # once, at startup, after the CSS is loaded
 
-The canonical copy lives in folio-suite/shared; each app carries a copy.
+The canonical copy lives in bpss/shared; each app carries a copy.
 """
 _ratio = None
 
@@ -51,9 +51,9 @@ def fix_label(lab):
             return
         px = size / Pango.SCALE * (96 / 72.0) if not fd.get_size_is_absolute() else size / Pango.SCALE
         want = int(round(px)) * Pango.SCALE
-        if getattr(lab, "_folio_lh", None) == want:
+        if getattr(lab, "_bpss_lh", None) == want:
             return
-        lab._folio_lh = want
+        lab._bpss_lh = want
         old = lab.get_attributes()
         attrs = Pango.AttrList()
         if old is not None:

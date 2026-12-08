@@ -1,9 +1,9 @@
 """X2-01: does any text, field or button take the desktop theme's colours?
 
-Used from inside a running Folio app (GTK 3). Two desktop themes are tried:
+Used from inside a running suite app (GTK 3). Two desktop themes are tried:
   dark    Adwaita:dark. Every visible text must stay readable: its colour against the pixels
           actually drawn behind it has a contrast of at least 3:1 (1.8:1 for greyed-out text).
-  colour  FolioTestColour, a deliberately loud theme (aqua background, pink text, lime
+  colour  BpssTestColour, a deliberately loud theme (aqua background, pink text, lime
           borders) layered over Adwaita, set where real themes set colours (windows, buttons,
           fields, lists, menus). Nothing in the app's own window may show those
           colours, and no text may be drawn in the theme's pink.
@@ -11,12 +11,12 @@ Used from inside a running Folio app (GTK 3). Two desktop themes are tried:
   theme_env(mode, home)   environment for starting the app under a theme
   audit(win, where)       check one window as it is drawn now; returns a list of problems
 
-The canonical copy lives in folio-suite/tests; each app's tests carry a copy so its installed
+The canonical copy lives in bpss/tests; each app's tests carry a copy so its installed
 package can be tested on its own.
 """
 import os
 
-THEME = "FolioTestColour"
+THEME = "BpssTestColour"
 SIG_BG = (0x13, 0xD6, 0xC2)
 SIG_FG = (0xFF, 0x2F, 0xD0)
 SIG_LINE = (0xD6, 0xFF, 0x13)

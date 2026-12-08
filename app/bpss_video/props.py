@@ -352,7 +352,7 @@ class ClipSettings(Gtk.Box):
                 hint.set_line_wrap(True)
                 hint.set_max_width_chars(30)
                 hint.set_text("Steadying has to watch the whole clip and straightening bends every "
-                              "pixel, so Reel renders a corrected copy of the file once. The preview "
+                              "pixel, so Video Editor renders a corrected copy of the file once. The preview "
                               "and any export then use that copy. Change a setting and render again.")
                 self.controls["steady_hint"] = hint
                 box.pack_start(hint, False, False, 0)
@@ -523,6 +523,6 @@ class ClipSettings(Gtk.Box):
                 elif not engine.have_ffmpeg():
                     w.set_text("ffmpeg isn\u2019t installed, so this clip can\u2019t be rendered.")
                 else:
-                    w.set_text("Not rendered yet: Reel is still working from the footage as it was filmed.")
+                    w.set_text("Not rendered yet: Video Editor is still working from the footage as it was filmed.")
         finally:
             self._quiet = False

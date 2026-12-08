@@ -1,9 +1,9 @@
-# X2-01 for Folio Reel: under a dark desktop theme (app dark, and app set to light) or the loud
-# FolioTestColour theme, the window, Clip Settings, File and the dialogs keep Reel's own colours.
+# X2-01 for Video Editor: under a dark desktop theme (app dark, and app set to light) or the loud
+# BpssTestColour theme, the window, Clip Settings, File and the dialogs keep Reel's own colours.
 import os
 import traceback
 
-exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["FOLIO_TEST_SCRIPT"]),
+exec(open(os.path.join(os.environ.get("REEL_TESTS") or os.path.dirname(os.environ["BPSS_TEST_SCRIPT"]),
                        "uicommon.py")).read())
 import themecheck  # noqa: E402
 
@@ -19,7 +19,7 @@ def look(w, where):
     for p in probs:
         print("FAIL " + p)
     if probs or os.environ.get("THEME_SHOTS"):
-        themecheck.save(w, os.path.join(OUT, "theme_%s%s_%s.png" % (themecheck.mode(), os.environ.get("FOLIO_THEME", ""),
+        themecheck.save(w, os.path.join(OUT, "theme_%s%s_%s.png" % (themecheck.mode(), os.environ.get("BPSS_THEME", ""),
                                                                     where.replace(" ", "_"))))
     FAILS.extend(probs)
     LOOKED.append(where)
@@ -28,7 +28,7 @@ def look(w, where):
 
 
 try:
-    print("theme", os.environ.get("GTK_THEME"), "mode", themecheck.mode(), "app", os.environ.get("FOLIO_THEME", "desktop"))
+    print("theme", os.environ.get("GTK_THEME"), "mode", themecheck.mode(), "app", os.environ.get("BPSS_THEME", "desktop"))
     pump(0.5)
     look(win, "empty project")
     win.import_uris([URI[k] for k in ("red", "blue", "music", "speech", "photo")])

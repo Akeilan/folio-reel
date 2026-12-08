@@ -1,4 +1,4 @@
-"""Folio Reel application: windows, recent projects, settings."""
+"""Video Editor application: windows, recent projects, settings."""
 import json
 import os
 import sys
@@ -15,8 +15,80 @@ GLib.set_application_name(APP_NAME)
 Gdk.set_program_class(APP_ID)
 
 _CONFIG_ROOT = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-CONFIG = os.path.join(_CONFIG_ROOT, "folio-reel")
+CONFIG = os.path.join(_CONFIG_ROOT, "bpss-video")
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# Before 0.19 the app was "folio-reel": its settings, cache, recovery copies and file-type
+# defaults are carried over the first time this version starts. The old folders are left alone.
+OLD_NAME = "folio-reel"
+OLD_DESKTOP_IDS = ("org.folio.Reel.desktop", "folio-reel.desktop")
+DESKTOP_ID = APP_ID + ".desktop"
+
+
+def _roots():
+    h = os.path.expanduser("~")
+    return {
+        "config": os.environ.get("XDG_CONFIG_HOME") or os.path.join(h, ".config"),
+        "cache": os.environ.get("XDG_CACHE_HOME") or os.path.join(h, ".cache"),
+        "state": os.environ.get("XDG_STATE_HOME") or os.path.join(h, ".local", "state"),
+        "data": os.environ.get("XDG_DATA_HOME") or os.path.join(h, ".local", "share"),
+    }
+
+
+OLD_TYPE, NEW_TYPE = "application/x-" + OLD_NAME, "application/x-bpss-video"
+
+
+def move_defaults(path, old_ids, new_id, old_type=OLD_TYPE, new_type=NEW_TYPE):
+    """Point file-type defaults in one mimeapps.list at the new desktop ID (and the project type
+    at its new name)."""
+    try:
+        with open(path) as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return False
+    changed = False
+    out = []
+    for line in lines:
+        if "=" in line and not line.startswith(("[", "#")):
+            key, val = line.split("=", 1)
+            if key == old_type and not any(x.startswith(new_type + "=") for x in lines):
+                key, changed = new_type, True
+            ids = [x for x in val.split(";") if x]
+            new = []
+            for x in ids:
+                x2 = new_id if x in old_ids else x
+                if x2 not in new:
+                    new.append(x2)
+            if new != ids:
+                changed = True
+                line = key + "=" + ";".join(new) + ";"
+        out.append(line)
+    if changed:
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            f.write("\n".join(out) + "\n")
+        os.replace(tmp, path)
+    return changed
+
+
+def migrate():
+    """Copy what the old name left behind, once; never deletes anything."""
+    import shutil
+    r = _roots()
+    for kind in ("config", "cache", "state"):
+        old = os.path.join(r[kind], OLD_NAME)
+        new = os.path.join(r[kind], "bpss-video")
+        if os.path.isdir(old) and not os.path.exists(new):
+            try:
+                shutil.copytree(old, new, symlinks=True)
+            except OSError:
+                pass
+    for path in (os.path.join(r["config"], "mimeapps.list"),
+                 os.path.join(r["data"], "applications", "mimeapps.list")):
+        try:
+            move_defaults(path, OLD_DESKTOP_IDS, DESKTOP_ID)
+        except OSError:
+            pass
 
 
 class ReelApp(Gtk.Application):
@@ -80,7 +152,7 @@ class ReelApp(Gtk.Application):
             try:
                 if w.get_window_type() == Gtk.WindowType.TOPLEVEL and not hasattr(w, "ribbon") \
                         and not isinstance(w, Gtk.FileChooserDialog):
-                    w.get_style_context().add_class("folio-dialog")
+                    w.get_style_context().add_class("bpss-dialog")
             except Exception:       # noqa: BLE001
                 pass
             return True
@@ -109,7 +181,7 @@ class ReelApp(Gtk.Application):
         GLib.idle_add(self.offer_recovery)
 
     def offer_recovery(self):
-        """Projects with unsaved changes left behind by a Reel that didn't close properly: ask
+        """Projects with unsaved changes left behind by a copy of the app that didn't close properly: ask
         about each, and open the ones wanted with their changes in place."""
         from . import model, recovery
         if getattr(self, "_recovery_asked", False):
@@ -119,7 +191,7 @@ class ReelApp(Gtk.Application):
             parent = self.windows[-1] if self.windows else None
             d = Gtk.MessageDialog(transient_for=parent, modal=True, message_type=Gtk.MessageType.QUESTION,
                                   buttons=Gtk.ButtonsType.NONE,
-                                  text="Folio Reel didn't close properly last time.")
+                                  text="Video Editor didn't close properly last time.")
             d.format_secondary_text("Bring back “%s” with the changes that weren't saved (kept at %s)?"
                                     % (entry["name"], entry["when"]))
             d.set_title(APP_NAME)
@@ -146,7 +218,7 @@ class ReelApp(Gtk.Application):
         return False
 
     def _maybe_script(self, win):
-        script = os.environ.get("FOLIO_TEST_SCRIPT")
+        script = os.environ.get("BPSS_TEST_SCRIPT")
         if script:
             def run_script():
                 ns = {"app": self, "win": win, "GLib": GLib, "Gtk": Gtk, "Gdk": Gdk}
@@ -159,7 +231,7 @@ class ReelApp(Gtk.Application):
                     sys.stdout.flush()
                     os._exit(3)
                 return False
-            GLib.timeout_add(int(os.environ.get("FOLIO_TEST_DELAY", "2500")), run_script)
+            GLib.timeout_add(int(os.environ.get("BPSS_TEST_DELAY", "2500")), run_script)
 
     def do_open(self, files, n_files, hint):
         win = None
@@ -224,9 +296,11 @@ def main(argv=None):
         print(cli.USAGE)
         return 0
     if "--render" in argv:
-        # R3-08: render a project (or a Folio Show slide list) to a video without a window
+        # R3-08: render a project (or a Presentations slide list) to a video without a window
         from . import cli
         return cli.render(argv[argv.index("--render") + 1:])
+    if not os.environ.get("BPSS_VIDEO_NO_MIGRATE"):
+        migrate()
     app = ReelApp()
     code = app.run(argv)
     sys.stdout.flush()

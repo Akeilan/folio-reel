@@ -3,7 +3,7 @@ voice-over from the microphone; or the screen (or a window) and the camera at on
 
 X11: the screen and windows through ximagesrc. Wayland: the desktop's screen-cast portal asks
 which screen or window to share, and PipeWire delivers it. Windows: Direct3D 11 screen capture,
-Media Foundation cameras. Sound: the default microphone (FOLIO_REEL_AUDIOSRC overrides the source
+Media Foundation cameras. Sound: the default microphone (BPSS_VIDEO_AUDIOSRC overrides the source
 element, for tests)."""
 import ctypes
 import datetime
@@ -19,7 +19,7 @@ SECOND = Gst.SECOND
 
 def out_dir():
     d = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS) or os.path.expanduser("~/Videos")
-    d = os.path.join(d, "Folio Reel")
+    d = os.path.join(d, "Recordings")      # recordings made before 0.19 stay where they were
     os.makedirs(d, exist_ok=True)
     return d
 
@@ -33,12 +33,12 @@ WINDOWS = sys.platform == "win32"
 
 
 def is_wayland():
-    return not WINDOWS and bool(os.environ.get("WAYLAND_DISPLAY")) and not os.environ.get("FOLIO_REEL_FORCE_X11")
+    return not WINDOWS and bool(os.environ.get("WAYLAND_DISPLAY")) and not os.environ.get("BPSS_VIDEO_FORCE_X11")
 
 
 def audio_source():
-    if os.environ.get("FOLIO_REEL_AUDIOSRC"):
-        return os.environ["FOLIO_REEL_AUDIOSRC"]
+    if os.environ.get("BPSS_VIDEO_AUDIOSRC"):
+        return os.environ["BPSS_VIDEO_AUDIOSRC"]
     if WINDOWS:
         return "wasapisrc" if Gst.ElementFactory.find("wasapisrc") else "autoaudiosrc"
     return "pulsesrc" if Gst.ElementFactory.find("pulsesrc") else "autoaudiosrc"
@@ -56,7 +56,7 @@ def cameras():
         if path or not out:
             out.append((dev.get_display_name(), path))
     mon.stop()
-    fake = os.environ.get("FOLIO_REEL_FAKE_CAMERA")
+    fake = os.environ.get("BPSS_VIDEO_FAKE_CAMERA")
     if fake:
         out.append(("Test Camera", "test"))
     return out
@@ -186,7 +186,7 @@ class Portal:
 
     def _request(self, method, args, then):
         self.n += 1
-        token = "folio_reel_%d" % self.n
+        token = "bpss_video_%d" % self.n
         path = "/org/freedesktop/portal/desktop/request/%s/%s" % (self.sender, token)
         sub = [None]
 
@@ -209,7 +209,7 @@ class Portal:
 
     def start(self):
         try:
-            self._request("CreateSession", [{"session_handle_token": GLib.Variant("s", "folio_reel")}], self._created)
+            self._request("CreateSession", [{"session_handle_token": GLib.Variant("s", "bpss_video")}], self._created)
         except GLib.Error as e:
             self.failed("Screen recording isn't available on this desktop (%s)." % e.message)
 
