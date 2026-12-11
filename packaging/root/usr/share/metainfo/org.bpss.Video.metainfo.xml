@@ -13,5 +13,5 @@
   </description>
   <launchable type="desktop-id">org.bpss.Video.desktop</launchable>
   <provides><binary>bpss-video</binary></provides>
-  <releases><release version="0.19.0" date="2026-12-08"/><release version="0.15.0" date="2026-11-18"/><release version="0.1.0" date="2026-10-30"/></releases>
+  <releases><release version="0.20.0" date="2026-12-11"/><release version="0.19.0" date="2026-12-08"/><release version="0.15.0" date="2026-11-18"/><release version="0.1.0" date="2026-10-30"/></releases>
 </component>

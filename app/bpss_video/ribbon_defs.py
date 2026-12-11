@@ -160,7 +160,7 @@ def build_ribbon(win):
         B.big("Import Media", "reel-import", "import-media", "I", tip="Import Media (Ctrl+I)"),
     ])
     B.group(t, "Record", [
-        B.big("Record Screen", "reel-screen", "record-screen", "RS", tip="Record Screen: record the whole screen into the project"),
+        B.big("Record Screen", "reel-screen", "record-screen", "RS", tip="Record Screen: record the screen into the project. With more than one screen, you choose which one, or all of them"),
         B.big("Screen and Camera", "reel-screencam", "record-screen-camera", "SC",
               tip="Screen and Camera: record the screen (or a window) and your webcam at once, in step. "
                   "The screen goes on the Video track and the camera on Overlay, as an inset"),

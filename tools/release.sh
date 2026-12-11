@@ -27,11 +27,11 @@ fi
 echo "== deb"
 sh $R/build-deb.sh /home/claude/out && ls -la /home/claude/out/bpss-video_${V}_all.deb
 echo "== X4-05: against the app it replaces"
-OLD_SRC=${OLD_SRC:-/home/claude/bpss-tools/old-video} bash /home/claude/bpss-suite/tools/compare-release.sh bpss-video /home/claude/bpss-video /home/claude/out/bpss-video_${V}_all.deb ${PREV:-/home/claude/suite-debs/folio-reel_0.18.2_all.deb} || \
+OLD_SRC=${OLD_SRC:-$R} bash /home/claude/bpss-suite/tools/compare-release.sh bpss-video /home/claude/bpss-video /home/claude/out/bpss-video_${V}_all.deb ${PREV:-/home/claude/bpss-debs/bpss-video_0.19.0_all.deb} || \
   echo "X4-05 FAILED: this candidate shows less than the app it replaces"
 for m in ${MACHINES:-/srv/jammy /srv/nolo /srv/noble}; do
-  cp /home/claude/out/bpss-video_${V}_all.deb /home/claude/suite-debs/folio-reel_0.18.2_all.deb $m/tmp/
-  # over the last release under the old name (which this replaces), then a clean install
+  cp /home/claude/out/bpss-video_${V}_all.deb /home/claude/suite-debs/folio-reel_0.18.2_all.deb /home/claude/bpss-debs/bpss-video_0.19.0_all.deb $m/tmp/
+  # over the last release under the old name, as an update from 0.19.0, then a clean install
   flock /home/claude/.dpkg.lock chroot $m bash -c "export DEBIAN_FRONTEND=noninteractive
     dpkg -r bpss folio-studio >/dev/null 2>&1; dpkg -r bpss-video folio-reel >/dev/null 2>&1
     apt-get install -y -q /tmp/folio-reel_0.18.2_all.deb >/dev/null 2>&1
@@ -39,6 +39,9 @@ for m in ${MACHINES:-/srv/jammy /srv/nolo /srv/noble}; do
     apt-get install -y -q /tmp/bpss-video_${V}_all.deb >/tmp/reel-install.log 2>&1 || tail -5 /tmp/reel-install.log
     dpkg -l folio-reel 2>/dev/null | grep -q '^ii' && echo 'FAIL the old package is still installed' || echo 'old package removed: ok'
     grep -q 'application/x-bpss-video' /usr/share/applications/mimeinfo.cache && echo 'MIME handler registered: ok' || echo 'FAIL no MIME handler'
+    dpkg -r bpss-video >/dev/null 2>&1; apt-get install -y -q /tmp/bpss-video_0.19.0_all.deb >/dev/null 2>&1
+    echo \"update from \$(dpkg-query -W -f='\${Version}' bpss-video)\"; apt-get install -y -q /tmp/bpss-video_${V}_all.deb >/tmp/reel-install.log 2>&1 || tail -5 /tmp/reel-install.log
+    dpkg -l bpss-video | tail -1 | awk '{print \$1, \$3}'
     dpkg -r bpss-video >/dev/null 2>&1; apt-get install -y -q /tmp/bpss-video_${V}_all.deb >/tmp/reel-install.log 2>&1 || tail -5 /tmp/reel-install.log
     dpkg -l bpss-video | tail -1 | awk '{print \$1, \$3}'; bpss-video --version"
   rm -rf $m/tmp/reeltests; mkdir -p $m/tmp/reeltests; cp -r $R/tests/* $m/tmp/reeltests/

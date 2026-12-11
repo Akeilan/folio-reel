@@ -1160,11 +1160,16 @@ class ReelWindow(Gtk.ApplicationWindow):
             kind, xid, device = opts["kind"], opts.get("xid"), opts["device"]
             self.pause()
             self.recorder = record.Recorder(kind, self._record_state, xid=xid, device=device,
-                                            sound=opts["sound"], view=opts["view"])
+                                            sound=opts["sound"], view=opts["view"], area=opts.get("area"))
             self._record_at = self.playhead
             self.record_bar = RecordBar(self, self.recorder)
             self.recorder.start()
             return self.recorder
+        area = None
+        if kind == "screen":
+            area = self.ask_which_screen("Record Screen")
+            if area is False:
+                return None
         if kind == "window":
             if record.is_wayland():
                 xid = None
@@ -1187,11 +1192,42 @@ class ReelWindow(Gtk.ApplicationWindow):
         self.pause()
         self.recorder = record.Recorder(kind, self._record_state, xid=xid, device=device,
                                         sound=kind in ("camera", "voice") or self.app.settings.get("record_sound", False),
-                                        view=kind == "camera" and self.app.settings.get("camera_view", True))
+                                        view=kind == "camera" and self.app.settings.get("camera_view", True),
+                                        area=area)
         self._record_at = self.playhead
         self.record_bar = RecordBar(self, self.recorder)
         self.recorder.start()
         return self.recorder
+
+    def screen_choices(self):
+        """[(label, area)] for a desktop with more than one screen: each screen, then all of them
+        (area None). Empty with one screen, and on Wayland, where the desktop asks."""
+        from . import record
+        mons = record.monitors()
+        if len(mons) < 2:
+            return []
+        return mons + [("All screens together", None)]
+
+    def _remembered_screen(self, choices):
+        """The screen chosen last time, found again by its label (the first screen if it's gone)."""
+        last = self.app.settings.get("record_screen")
+        for i, (label, _a) in enumerate(choices):
+            if label == last:
+                return i
+        return 0
+
+    def ask_which_screen(self, title):
+        """Record Screen with several screens: which one. The area, None for all of them (or with
+        only one screen), or False when cancelled."""
+        choices = self.screen_choices()
+        if not choices:
+            return None
+        i = self._pick(title, "Which screen?", [(label, n) for n, (label, _a) in enumerate(choices)],
+                       active=self._remembered_screen(choices))
+        if i is None:
+            return False
+        self.app.settings.update(record_screen=choices[i][0])
+        return choices[i][1]
 
     def ask_screen_camera(self):
         """Screen and Camera (R10-03): what to record, which camera, sound, and where the camera
@@ -1215,16 +1251,17 @@ class ReelWindow(Gtk.ApplicationWindow):
             row[0] += 1
             return w
         what = Gtk.ComboBoxText()
-        sources = [("The whole screen", "screen", None)]
+        screens = self.screen_choices()
+        sources = [(label, "screen", None, area) for label, area in screens] or [("The whole screen", "screen", None, None)]
         if record.is_wayland():
-            sources.append(("A window (the desktop asks which)", "window", None))
+            sources.append(("A window (the desktop asks which)", "window", None, None))
         else:
             for xid, title in record.x11_windows():
                 if title and "Recording" not in title:
-                    sources.append(("Window: " + (title if len(title) < 50 else title[:47] + "…"), "window", xid))
-        for label, _k, _x in sources:
+                    sources.append(("Window: " + (title if len(title) < 50 else title[:47] + "…"), "window", xid, None))
+        for label, _k, _x, _a in sources:
             what.append_text(label)
-        what.set_active(0)
+        what.set_active(self._remembered_screen(screens) if screens else 0)
         add("Record", what)
         cam = Gtk.ComboBoxText()
         for name, _dev in cams:
@@ -1262,9 +1299,11 @@ class ReelWindow(Gtk.ApplicationWindow):
         ok = d.run() == Gtk.ResponseType.OK
         out = None
         if ok:
-            _l, k, xid = sources[max(0, what.get_active())]
+            label, k, xid, area = sources[max(0, what.get_active())]
+            if screens and k == "screen":
+                st.update(record_screen=label)
             ci = max(0, corner.get_active())
-            out = {"kind": k + "+camera", "xid": xid, "device": cams[max(0, cam.get_active())][1],
+            out = {"kind": k + "+camera", "xid": xid, "area": area, "device": cams[max(0, cam.get_active())][1],
                    "sound": sound.get_active(), "view": view.get_active(),
                    "inset": dict(model.DEFAULT_INSET, size=size.get_value() / 100.0,
                                  x=model.INSET_CORNERS[ci][1], y=model.INSET_CORNERS[ci][2])}
@@ -1303,7 +1342,7 @@ class ReelWindow(Gtk.ApplicationWindow):
         self.timeline.select(ids)
         return ids
 
-    def _pick(self, title, prompt, items):
+    def _pick(self, title, prompt, items, active=0):
         d = Gtk.Dialog(title=title, transient_for=self, modal=True)
         d.add_button("Cancel", Gtk.ResponseType.CANCEL)
         d.add_button("Record", Gtk.ResponseType.OK)
@@ -1316,9 +1355,10 @@ class ReelWindow(Gtk.ApplicationWindow):
         combo = Gtk.ComboBoxText()
         for label, _v in items:
             combo.append_text(label)
-        combo.set_active(0)
+        combo.set_active(active)
         box.pack_start(combo, False, False, 0)
         self.pick_dialog = d
+        self.pick_combo = combo
         d.show_all()
         ok = d.run() == Gtk.ResponseType.OK
         i = combo.get_active()

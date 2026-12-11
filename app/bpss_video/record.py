@@ -62,6 +62,41 @@ def cameras():
     return out
 
 
+# ------------------------------------------------------------------ X11 screens (monitors)
+def monitors():
+    """[(label, (x, y, width, height))] of the screens (monitors) of an X11 desktop, left to right,
+    in the device pixels ximagesrc reads. Empty on Wayland (the desktop asks) and on Windows.
+    BPSS_VIDEO_FAKE_MONITORS ("WxH+X+Y,WxH+X+Y") stands in for them, for tests."""
+    if WINDOWS or is_wayland():
+        return []
+    found = []          # (x, y, w, h, connector, main)
+    fake = os.environ.get("BPSS_VIDEO_FAKE_MONITORS")
+    if fake:
+        for i, part in enumerate(p for p in fake.split(",") if p.strip()):
+            size, x, y = part.strip().split("+")
+            w, h = size.split("x")
+            found.append((int(x), int(y), int(w), int(h), None, i == 0))
+    else:
+        try:
+            import gi
+            gi.require_version("Gdk", "3.0")
+            from gi.repository import Gdk
+            d = Gdk.Display.get_default()
+            for i in range(d.get_n_monitors() if d else 0):
+                m = d.get_monitor(i)
+                g, s = m.get_geometry(), m.get_scale_factor() or 1
+                found.append((g.x * s, g.y * s, g.width * s, g.height * s, m.get_model(), m.is_primary()))
+        except Exception:   # noqa: BLE001
+            return []
+    found.sort(key=lambda m: (m[0], m[1]))
+    out = []
+    for n, (x, y, w, h, conn, main) in enumerate(found, 1):
+        label = "Screen %d%s: %d × %d%s" % (n, " (%s)" % conn if conn else "", w, h,
+                                            ", the main one" if main and len(found) > 1 else "")
+        out.append((label, (x, y, w, h)))
+    return out
+
+
 # ------------------------------------------------------------------ X11 windows
 def x11_windows():
     """[(xid, title)] of the top-level windows on an X11 display (on Windows: [(window handle,
@@ -249,9 +284,10 @@ def camera_source(device):
     return "v4l2src device=\"%s\"" % device if device else "v4l2src"
 
 
-def screen_source(kind, xid=None):
-    """The element description that reads the whole screen or one window (X11 and Windows; on
-    Wayland the portal hands over a PipeWire stream instead)."""
+def screen_source(kind, xid=None, area=None):
+    """The element description that reads the whole screen, one of its screens (area = x, y,
+    width, height, on X11) or one window (X11 and Windows; on Wayland the portal hands over a
+    PipeWire stream instead)."""
     if WINDOWS:
         src = "d3d11screencapturesrc show-cursor=true"
         size = None
@@ -263,6 +299,11 @@ def screen_source(kind, xid=None):
         if size:
             src += " ! video/x-raw,width=%d,height=%d" % (size[0] // 2 * 2, size[1] // 2 * 2)
         return src
+    if kind == "screen" and area:
+        # one monitor: ximagesrc's corners are inclusive; H.264 wants even sizes
+        x, y, w, h = (int(v) for v in area)
+        return ("ximagesrc use-damage=false show-pointer=true startx=%d starty=%d endx=%d endy=%d"
+                % (x, y, x + w // 2 * 2 - 1, y + h // 2 * 2 - 1))
     if kind == "screen":
         return "ximagesrc use-damage=false show-pointer=true"
     src = "ximagesrc use-damage=false show-pointer=true xid=%d" % int(xid)
@@ -278,12 +319,14 @@ class Recorder:
     both at once, in one pipeline, so the two files keep step). on_state(state, info): 'recording',
     ('done', path) — for screen and camera ('done', (screen file, camera file, how many seconds
     after the screen's first frame the camera's came)) — or ('error', message).
-    view=True: the camera is also shown live, in self.view (a widget) once recording starts."""
-    def __init__(self, kind, on_state, xid=None, device=None, sound=True, view=False):
+    view=True: the camera is also shown live, in self.view (a widget) once recording starts.
+    area: just one of the screens (from monitors()), not all of them."""
+    def __init__(self, kind, on_state, xid=None, device=None, sound=True, view=False, area=None):
         engine.init()
         self.kind = kind
         self.on_state = on_state
         self.xid = xid
+        self.area = area            # one screen of several: (x, y, width, height), X11
         self.device = device
         self.sound = sound
         self.both = "+" in kind
@@ -305,7 +348,7 @@ class Recorder:
             Portal(self.screen_kind == "window", self._from_portal, lambda msg: self.on_state("error", msg)).start()
             return
         if self.screen_kind in ("screen", "window"):
-            src = screen_source(self.screen_kind, self.xid)
+            src = screen_source(self.screen_kind, self.xid, self.area)
         elif self.kind == "camera":
             src = camera_source(self.device)
         else:

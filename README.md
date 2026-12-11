@@ -6,6 +6,12 @@ titles and music, and make a file. Part of the Basic Productivity Software Suite
 It is the newest app in the suite and the least finished. What is here works; Backlog 4 lists
 what a video editor still needs.
 
+## What's new in 0.20.0
+
+- **One screen of several.** With more than one screen, Record Screen asks which one to record, or
+  all of them together; Screen and Camera offers the same choice. It remembers your last pick. On
+  Wayland the desktop asks instead, as before.
+
 ## What's new in 0.19.0
 
 - **New name.** The package and command are now `bpss-video`. The first start copies your settings,
