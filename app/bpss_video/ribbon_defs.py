@@ -149,7 +149,7 @@ def build_ribbon(win):
         B.big("Export Video", "reel-export", "export", "E",
               menu=[(name, "export:%s/%s" % (fmt, size)) for name, fmt, size in EXPORT_PRESETS] +
                    [None, ("More Export Settings…", "export")],
-              tip="Export Video (Ctrl+E): make an MP4 or WebM file. The arrow picks a preset; "
+              tip="Export Video (Ctrl+E): make an MP4, WebM, MOV, MKV or AVI file. The arrow picks a preset; "
                   "several exports wait their turn"),
     ])
     r.add_tab(t)

@@ -41,6 +41,10 @@ EXPORT_PRESETS = [
     ("Smaller file (MP4, 720p)", "mp4", "720p"),
     ("For the web (WebM, 1080p)", "webm", "1080p"),
     ("For the web, smaller (WebM, 720p)", "webm", "720p"),
+    ("Smallest file (MP4 with AV1, 1080p)", "mp4-av1", "1080p"),
+    ("For Apple and Final Cut (MOV, 1080p)", "mov", "1080p"),
+    ("Matroska (MKV, 1080p)", "mkv", "1080p"),
+    ("For older players (AVI, 720p)", "avi", "720p"),
 ]
 EPS = 1e-6
 

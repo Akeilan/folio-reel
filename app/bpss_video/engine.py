@@ -1695,7 +1695,27 @@ class Preview:
 
 
 # ------------------------------------------------------------------ export (R3-06)
-FORMATS = {"mp4": "MP4 (H.264 / AAC)", "webm": "WebM (VP9 / Opus)"}
+FORMATS = {"mp4": "MP4 (H.264 / AAC)",
+           "mp4-av1": "MP4 (AV1 / AAC): smaller, slower to make",
+           "webm": "WebM (VP9 / Opus)",
+           "mov": "MOV (H.264 / AAC), for Apple and Final Cut",
+           "mkv": "MKV (H.264 / AAC)",
+           "avi": "AVI (MPEG-4 / MP3), for older players"}
+EXTENSIONS = {"mp4": ".mp4", "mp4-av1": ".mp4", "webm": ".webm", "mov": ".mov", "mkv": ".mkv", "avi": ".avi"}
+# The container each format is written in: what GStreamer calls it, and the muxer that writes it.
+_CONTAINERS = {"mp4": ("video/quicktime,variant=iso", "mp4mux"), "mp4-av1": ("video/quicktime,variant=iso", "mp4mux"),
+               "mov": ("video/quicktime,variant=apple", "qtmux"), "mkv": ("video/x-matroska", "matroskamux"),
+               "avi": ("video/x-msvideo", "avimux"), "webm": ("video/webm", "webmmux")}
+_AAC = ("avenc_aac", "voaacenc", "fdkaacenc", "faac")
+
+
+def format_of(path, default="mp4"):
+    """The format a file name asks for, by its ending (.mp4 is H.264; AV1 is asked for by name)."""
+    ext = os.path.splitext(path)[1].lower()
+    for k in ("mp4", "webm", "mov", "mkv", "avi"):
+        if EXTENSIONS[k] == ext:
+            return k
+    return default
 
 
 def _pick(*names):
@@ -1703,6 +1723,35 @@ def _pick(*names):
         if Gst.ElementFactory.find(n):
             return n
     return None
+
+
+_ff_encoders = {}
+
+
+def ffmpeg_has(encoder):
+    """Whether this computer's ffmpeg has an encoder, such as libsvtav1."""
+    exe = ffmpeg_path()
+    if not exe:
+        return False
+    if exe not in _ff_encoders:
+        import subprocess
+        try:
+            out = subprocess.run([exe, "-hide_banner", "-encoders"], stdin=subprocess.DEVNULL,
+                                 capture_output=True, text=True, timeout=30).stdout
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        _ff_encoders[exe] = {ln.split()[1] for ln in out.splitlines() if len(ln.split()) > 1 and ln.startswith(" V")}
+    return encoder in _ff_encoders[exe]
+
+
+def av1_via_ffmpeg():
+    """How an AV1 film is made. GStreamer's SVT-AV1 encoder (24.04 on) is quick and is used directly.
+    Without it, GStreamer's only AV1 encoder is libaom, which on 22.04 takes 25 seconds a second
+    of 1080p, so the film is rendered first and ffmpeg's AV1 encoder, near real time, makes the
+    AV1 copy. BPSS_VIDEO_AV1_VIA_FFMPEG=1 takes that road anyway (tests)."""
+    if os.environ.get("BPSS_VIDEO_AV1_VIA_FFMPEG") == "1":
+        return True
+    return not _pick("svtav1enc")
 
 
 def encoding_profile(fmt, width, height, fps):
@@ -1716,15 +1765,27 @@ def encoding_profile(fmt, width, height, fps):
     raw_v = Gst.Caps.from_string("video/x-raw,format=I420,colorimetry=(string)bt709,chroma-site=(string)mpeg2,"
                                  "width=%d,height=%d,framerate=%d/1" % (width, height, int(fps)))
     raw_a = Gst.Caps.from_string("audio/x-raw,channels=2,rate=48000")
-    if fmt == "webm":
-        cont = GstPbutils.EncodingContainerProfile.new("webm", None, Gst.Caps.from_string("video/webm"), None)
+    venc = None     # the encoder to use, where GStreamer would otherwise pick another
+    if fmt == "av1-stage":
+        # the film on its way to AV1 (av1_via_ffmpeg): close to lossless, quick to make
+        ccaps, vcaps, acaps = "video/x-matroska", "video/x-h264", "audio/x-flac"
+    elif fmt == "webm":
+        ccaps = _CONTAINERS[fmt][0]
         vcaps = "video/x-vp9" if _pick("vp9enc") else "video/x-vp8"
         acaps = "audio/x-opus" if _pick("opusenc") else "audio/x-vorbis"
+    elif fmt == "avi":
+        ccaps, vcaps, acaps = _CONTAINERS[fmt][0], "video/mpeg,mpegversion=4,systemstream=false", "audio/mpeg,mpegversion=1,layer=3"
+        venc = "avenc_mpeg4"
+    elif fmt == "mp4-av1":
+        # SVT-AV1 by name: GStreamer ranks libaom above it, and libaom is many times slower
+        ccaps, vcaps, acaps = _CONTAINERS[fmt][0], "video/x-av1", "audio/mpeg,mpegversion=4"
+        venc = _pick("svtav1enc")
     else:
-        cont = GstPbutils.EncodingContainerProfile.new("mp4", None, Gst.Caps.from_string("video/quicktime,variant=iso"), None)
-        vcaps = "video/x-h264"
-        acaps = "audio/mpeg,mpegversion=4"
+        ccaps, vcaps, acaps = _CONTAINERS.get(fmt, _CONTAINERS["mp4"])[0], "video/x-h264", "audio/mpeg,mpegversion=4"
+    cont = GstPbutils.EncodingContainerProfile.new(fmt, None, Gst.Caps.from_string(ccaps), None)
     vp = GstPbutils.EncodingVideoProfile.new(Gst.Caps.from_string(vcaps), None, raw_v, 0)
+    if venc:
+        vp.set_preset_name(venc)
     ap = GstPbutils.EncodingAudioProfile.new(Gst.Caps.from_string(acaps), None, raw_a, 0)
     cont.add_profile(vp)
     cont.add_profile(ap)
@@ -1732,13 +1793,46 @@ def encoding_profile(fmt, width, height, fps):
 
 
 def missing_encoders(fmt):
-    need = ("x264enc", "mp4mux") if fmt == "mp4" else ("webmmux",)
-    out = [n for n in need if not _pick(n)]
-    if fmt == "mp4" and not _pick("avenc_aac", "voaacenc", "fdkaacenc", "faac"):
+    """What this computer lacks to make a format, in words; empty when it can."""
+    out = []
+    mux = _CONTAINERS.get(fmt, _CONTAINERS["mp4"])[1]
+    if not _pick(mux):
+        out.append(mux)
+    if fmt in ("mp4", "mov", "mkv") and not _pick("x264enc"):
+        out.append("x264enc")
+    if fmt in ("mp4", "mov", "mkv", "mp4-av1") and not _pick(*_AAC):
         out.append("an AAC encoder")
     if fmt == "webm" and not _pick("vp9enc", "vp8enc"):
         out.append("a VP9 or VP8 encoder")
+    if fmt == "avi":
+        if not _pick("avenc_mpeg4"):
+            out.append("an MPEG-4 encoder (gstreamer1.0-libav)")
+        if not _pick("lamemp3enc"):
+            out.append("an MP3 encoder")
+    if fmt == "mp4-av1" and av1_via_ffmpeg():
+        if not (ffmpeg_has("libsvtav1") or ffmpeg_has("libaom-av1")):
+            out.append("an AV1 encoder")
+        out += [n for n in ("x264enc", "matroskamux", "flacenc") if not _pick(n)]
     return out
+
+
+# AV1's ceiling, as a share of H.264's: quality alone let a grainy film come out four times the
+# size of the H.264 one, which is held to its ceiling
+AV1_CEILING = 0.6
+
+
+def _av1_args(exe, src, dst, kbps):
+    """ffmpeg's arguments for the AV1 copy of a rendered film (av1_via_ffmpeg), held to kbps."""
+    if ffmpeg_has("libsvtav1"):
+        v = ["-c:v", "libsvtav1", "-preset", "10", "-crf", "32", "-maxrate", "%dk" % kbps, "-bufsize", "%dk" % (kbps * 2)]
+    else:
+        # libaom's real-time mode: near real time where its ordinary mode takes minutes a second.
+        # A quality with a bitrate beside it is libaom's "constrained quality": the bitrate is the ceiling.
+        v = ["-c:v", "libaom-av1", "-usage", "realtime", "-cpu-used", "8", "-row-mt", "1", "-tiles", "2x2",
+             "-crf", "32", "-b:v", "%dk" % kbps]
+    return ([exe, "-nostdin", "-y", "-loglevel", "error", "-progress", "pipe:1", "-i", src, "-map", "0:v:0",
+             "-map", "0:a:0?"] + v + ["-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                                      "-movflags", "+faststart", "-f", "mp4", dst])
 
 
 def export_size(project, preset):
@@ -1794,13 +1888,21 @@ class Exporter:
         self.duration = self.timeline.get_duration()
         self.pipeline = GES.Pipeline()
         self.pipeline.set_timeline(self.timeline)
-        prof = encoding_profile(fmt, w, h, project.fps)
+        self.fmt = fmt
+        # AV1 without GStreamer's SVT-AV1: rendered first, then made AV1 by ffmpeg (av1_via_ffmpeg)
+        self.two_step = fmt == "mp4-av1" and av1_via_ffmpeg()
+        self.converting = False
+        self._stop = False
+        self.elements = []      # what the render was made with, by factory name (tests)
+        prof = encoding_profile("av1-stage" if self.two_step else fmt, w, h, project.fps)
         self.tmp = os.path.join(os.path.dirname(os.path.abspath(path)), ".%s.part" % os.path.basename(path))
-        if os.path.exists(self.tmp):
-            os.remove(self.tmp)
+        self.stage = self.tmp + "-stage.mkv"
+        for f in (self.tmp, self.stage):
+            if os.path.exists(f):
+                os.remove(f)
         # watched before the encoder is made, or the settings below never reach it
         self.pipeline.connect("deep-element-added", self._element_added)
-        if not self.pipeline.set_render_settings(model.path_to_uri(self.tmp), prof):
+        if not self.pipeline.set_render_settings(model.path_to_uri(self.stage if self.two_step else self.tmp), prof):
             raise model.EditError("This computer can't make %s files." % FORMATS.get(fmt, fmt))
         self.pipeline.set_mode(GES.PipelineFlags.RENDER)
         bus = self.pipeline.get_bus()
@@ -1814,6 +1916,7 @@ class Exporter:
     def _element_added(self, _bin, _sub, el):
         f = el.get_factory()
         name = f.get_name() if f is not None else ""
+        self.elements.append(name)
         # the most a second of film may take: roughly 0.4 bits a pixel, which quality never reaches
         # except on noise, so it is a ceiling rather than a target
         w, h = self.size
@@ -1824,9 +1927,28 @@ class Exporter:
             # rendering a long film shouldn't take all afternoon. Its look-ahead is 10 frames (the
             # "veryfast" preset's), not the 40 GStreamer asks for: at 4K that saved half a gigabyte (R9-10).
             # In quality mode GStreamer keeps "bitrate" as the ceiling, so that is raised as well.
-            for prop, val in (("speed-preset", "faster"), ("pass", "qual"), ("quantizer", "20"), ("rc-lookahead", "10"),
-                              ("bitrate", str(min(2048000, cap // 1000)))):
+            # On its way to AV1 the film is kept close to lossless instead: the AV1 copy is the
+            # one people see, and it shouldn't inherit H.264's blur.
+            stage = self.two_step
+            for prop, val in (("speed-preset", "superfast" if stage else "faster"), ("pass", "qual"),
+                              ("quantizer", "12" if stage else "20"), ("rc-lookahead", "10"),
+                              ("bitrate", str(min(2048000, (cap * 4 if stage else cap) // 1000)))):
                 Gst.util_set_object_arg(el, prop, val)
+        elif name == "svtav1enc":
+            # its quickest presets look worse than H.264 at the same size; 10 is quick and still smaller
+            el.set_property("preset", 10)
+            el.set_property("crf", 32)
+            # its ceiling as SVT's own "mbr": GStreamer's max-bitrate only counts beside a target bitrate
+            el.set_property("parameters-string", "mbr=%d" % min(100000, int(cap * AV1_CEILING) // 1000))
+        elif name == "avenc_mpeg4":
+            # a fixed quality, as Xvid's own "quantizer 3 to 4" advice; its default is 200 kbit/s
+            Gst.util_set_object_arg(el, "pass", "quant")
+            el.set_property("quantizer", 3.5)
+        elif name == "lamemp3enc":
+            # a constant 192 kbit/s: some older players lose sync on variable-rate MP3 in AVI
+            Gst.util_set_object_arg(el, "target", "bitrate")
+            el.set_property("bitrate", 192)
+            el.set_property("cbr", True)
         elif name in ("vp9enc", "vp8enc"):
             # set here rather than through the profile: GStreamer 1.20 can't read those settings
             # from a profile, and VP9 at its defaults takes all afternoon (R9-08). Quality rather
@@ -1849,24 +1971,68 @@ class Exporter:
         self.pipeline.set_state(Gst.State.PLAYING)
         self._timer = GLib.timeout_add(250, self._tick)
 
+    # the share of the progress bar the rendering takes when ffmpeg then makes the AV1 copy:
+    # the rendering is several times quicker than the AV1 encoding
+    STAGE_SHARE = 0.25
+
     def _tick(self):
         if self.done:
             return False
+        if self.converting:
+            return True     # the converter reports its own progress
         ok, p = self.pipeline.query_position(Gst.Format.TIME)
         if ok and self.duration:
-            self.fraction = max(0.0, min(1.0, p / self.duration))
+            self.fraction = max(0.0, min(1.0, p / self.duration)) * (self.STAGE_SHARE if self.two_step else 1.0)
             self.on_progress(self.fraction)
         return True
+
+    def _convert(self):
+        """The second step of an AV1 film: ffmpeg turns the rendered film into AV1, in a thread so
+        the window keeps working; its progress and its end come back to the main loop."""
+        import threading
+        self.converting = True
+        self.pipeline.set_state(Gst.State.NULL)
+        dur = self.duration / float(Gst.SECOND)
+
+        def progress(f):
+            def show():
+                if not self.done:
+                    self.fraction = f
+                    self.on_progress(f)
+                return False
+            GLib.idle_add(show)
+
+        def work():
+            w, h = self.size
+            kbps = int(w * h * max(1, int(self.fps)) * 0.4 * AV1_CEILING) // 1000
+            ok = _ffmpeg_run(_av1_args(ffmpeg_path(), self.stage, self.tmp, kbps), dur, progress,
+                             lambda: self._stop, 24 * 3600, self.STAGE_SHARE, 1.0 - self.STAGE_SHARE)
+            if self._stop:
+                # cancelled while ffmpeg was still writing: what it left goes too
+                for f in (self.tmp, self.stage):
+                    try:
+                        os.remove(f)
+                    except OSError:
+                        pass
+                return
+            GLib.idle_add(lambda: (self._finish(None if ok else "The AV1 copy couldn't be made."), False)[1])
+        threading.Thread(target=work, daemon=True).start()
 
     def _finish(self, error=None):
         if self.done:
             return
         self.done = True
         self.error = error
+        self._stop = True
         self.pipeline.set_state(Gst.State.NULL)
         bus = self.pipeline.get_bus()
         bus.disconnect(self._bus_id)
         bus.remove_signal_watch()
+        if os.path.exists(self.stage):
+            try:
+                os.remove(self.stage)
+            except OSError:
+                pass
         if not error:
             try:
                 if not os.path.exists(self.tmp) or os.path.getsize(self.tmp) == 0:
@@ -1885,7 +2051,10 @@ class Exporter:
 
     def _message(self, bus, msg):
         if msg.type == Gst.MessageType.EOS:
-            self._finish()
+            if self.two_step and not self.converting:
+                self._convert()
+            else:
+                self._finish()
         elif msg.type == Gst.MessageType.ERROR:
             err, _dbg = msg.parse_error()
             self._finish(err.message)

@@ -6,6 +6,15 @@ titles and music, and make a file. Part of the Basic Productivity Software Suite
 It is the newest app in the suite and the least finished. What is here works; Backlog 4 lists
 what a video editor still needs.
 
+## What's new in 0.21.0
+
+- **More kinds of film.** Export Video now also makes MOV (for Apple and Final Cut), MKV, AVI
+  (MPEG-4 and MP3, for older players) and MP4 in AV1, which is smaller than H.264 but slower to
+  make. Each has a preset under the Export Video arrow; File > Export lists them all. From the
+  command line, the film's name picks its kind, and `--av1` makes an AV1 MP4.
+- AV1 uses SVT-AV1 where GStreamer has it (24.04 and later). On 22.04 the film is rendered
+  first, then ffmpeg makes the AV1 copy, at about real-time speed.
+
 ## What's new in 0.20.0
 
 - **One screen of several.** With more than one screen, Record Screen asks which one to record, or
@@ -110,7 +119,7 @@ dealt with.
   the output while it plays.
 - **Preview**: play it at full, half or quarter size, and make small copies of big videos to edit
   through (the originals are what every export uses).
-- **Export**: MP4 or WebM, at 24, 25, 30 or 60 frames a second, in any shape: 16:9, 9:16, 1:1,
+- **Export**: MP4 (H.264 or AV1), WebM, MOV, MKV or AVI, at 24, 25, 30 or 60 frames a second, in any shape: 16:9, 9:16, 1:1,
   4:3, 4:5, 3:2, 21:9 or a ratio of your own. Named
   presets pick the format and the size in one click, and several exports wait their turn and run
   one after another while you keep editing.

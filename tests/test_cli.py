@@ -30,7 +30,7 @@ frames = b""
 for i in range(50):                   # 2 s: red, then green (BGRA)
     px = bytes((0, 0, 255, 255)) if i < 25 else bytes((0, 255, 0, 255))
     frames += px * (w * h)
-for ext in ("mp4", "webm"):
+for ext in ("mp4", "webm", "mov", "mkv", "avi"):
     out = os.path.join(T, "show." + ext)
     p = subprocess.run(CMD + ["--render", "--raw", "%dx%d" % (w, h), str(fps), out], input=frames, env=ENV,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
@@ -63,6 +63,17 @@ if os.path.exists(out):
     d, size = mkmedia.media_duration(out)
     check(abs(d - 8.0) < 0.3 and size == (1280, 720), "  8 s at 720p", (d, size))
     check(b"100%" in p.stderr, "  with progress")
+# 0.21.0: the film's name picks its kind, and --av1 makes an MP4 in AV1
+for name, extra, want in (("p.mov", [], "h264"), ("p.mkv", [], "h264"), ("p.avi", [], "mpeg4"), ("p-av1.mp4", ["--av1"], "av1")):
+    o = os.path.join(T, name)
+    p = subprocess.run(CMD + ["--render", proj, o, "--preset", "720p"] + extra, env=ENV, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, timeout=600)
+    codec = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name",
+                            "-of", "csv=p=0", o], capture_output=True, text=True).stdout.strip() if os.path.exists(o) else ""
+    check(p.returncode == 0 and codec == want, "--render %s%s makes %s" % (name, " --av1" if extra else "", want), (p.stderr[-300:], codec))
+p = subprocess.run(CMD + ["--render", proj, os.path.join(T, "x.mkv"), "--av1"], env=ENV, stdout=subprocess.PIPE,
+                   stderr=subprocess.PIPE, timeout=60)
+check(p.returncode == 2 and b".mp4" in p.stderr, "--av1 with a name that isn't .mp4 says what to do", p.stderr)
 p = subprocess.run(CMD + ["--version"], env=ENV, stdout=subprocess.PIPE, timeout=30)
 check(p.stdout.startswith(b"Video Editor "), "--version", p.stdout)
 print("%d checks, %d failed" % (N[0], len(FAILS)))

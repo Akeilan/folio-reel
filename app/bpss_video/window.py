@@ -963,7 +963,7 @@ class ReelWindow(Gtk.ApplicationWindow):
         if not self.confirm_picture():
             return None
         self.app.settings["export_format"], self.app.settings["export_preset"] = fmt, preset
-        ext = ".webm" if fmt == "webm" else ".mp4"
+        ext = engine.EXTENSIONS.get(fmt, ".mp4")
         fc = self._chooser("Export Video", Gtk.FileChooserAction.SAVE, os.path.splitext(self.doc_name())[0] + ext,
                            [(engine.FORMATS[fmt], ["*" + ext])])
         ok = fc.run() == Gtk.ResponseType.ACCEPT

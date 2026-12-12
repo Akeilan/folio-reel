@@ -405,8 +405,38 @@ try:
     win.show_backstage("export")
     pump(0.3)
     check(win.backstage.fmt.get_active_id() == "webm", "File > Export remembers the format")
+    from bpss_video import engine
+    check([r[1] for r in win.backstage.fmt.get_model()] == list(engine.FORMATS),
+          "0.21.0: File > Export offers MP4, AV1, WebM, MOV, MKV and AVI", [r[1] for r in win.backstage.fmt.get_model()])
     key("Escape")
     check(not win.backstage_open(), "Esc closes File")
+    # 0.21.0: each kind of film is saved under its own ending, whatever name is typed
+    asked = {}
+
+    class FakeChooser:
+        def __init__(self, name, filters):
+            asked.update(name=name, filters=list(filters))
+
+        def run(self):
+            return Gtk.ResponseType.ACCEPT
+
+        def get_filename(self):
+            return os.path.join(T, "older")
+
+        def destroy(self):
+            pass
+    keep_chooser = win._chooser
+    win._chooser = lambda title, action, name=None, filters=(): FakeChooser(name, filters)
+    for fmt, ext in (("avi", ".avi"), ("mov", ".mov"), ("mkv", ".mkv"), ("mp4-av1", ".mp4")):
+        ex = win.export_as(fmt, "720p")
+        check(ex is not None and ex.path == os.path.join(T, "older" + ext) and ex.fmt == fmt and
+              asked["name"].endswith(ext) and asked["filters"][0][1] == ["*" + ext],
+              "Export as %s: the file is offered and saved as %s" % (engine.FORMATS[fmt].split(":")[0].split(",")[0], ext),
+              (asked, ex and ex.path))
+        win.cancel_exports()
+        pump(0.3)
+    win._chooser = keep_chooser
+    win.app.settings["export_format"] = "mp4"
 
     # ---------------------------------------------------------------- R4-05 markers
     win.run("marker-clear")
@@ -505,7 +535,7 @@ try:
 
     # ---------------------------------------------------------------- R4-08 export presets and the queue
     from bpss_video.model import EXPORT_PRESETS
-    check(len(EXPORT_PRESETS) >= 4 and all(f in ("mp4", "webm") for _n, f, _s in EXPORT_PRESETS),
+    check(len(EXPORT_PRESETS) >= 4 and all(f in engine.FORMATS for _n, f, _s in EXPORT_PRESETS),
           "there are named export presets", EXPORT_PRESETS)
     names = [n for n, _f, _s in EXPORT_PRESETS]
     check(len(set(names)) == len(names), "each preset has its own name")

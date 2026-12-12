@@ -2,7 +2,7 @@
 
   bpss-video --render PROJECT.reel OUT.mp4 [--preset 720p|1080p|4k]
       the project, as Export does it
-  bpss-video --render --raw WIDTHxHEIGHT FPS OUT.mp4|OUT.webm
+  bpss-video --render --raw WIDTHxHEIGHT FPS OUT.mp4|.webm|.mov|.mkv|.avi
       raw BGRA frames on standard input (what Presentations draws), encoded by the app's engine
 """
 import os
@@ -17,10 +17,11 @@ from . import engine, model  # noqa: E402
 USAGE = """Video Editor
   bpss-video [PROJECT.reel]
       open the editor
-  bpss-video --render PROJECT.reel OUT.mp4|OUT.webm [--preset 720p|1080p|4k] [--skip-missing]
-      make the film without a window. A project with media files missing is refused unless
-      --skip-missing is given; those clips are then left out.
-  bpss-video --render --raw WIDTHxHEIGHT FPS OUT.mp4|OUT.webm
+  bpss-video --render PROJECT.reel OUT.mp4|.webm|.mov|.mkv|.avi [--av1] [--preset 720p|1080p|4k] [--skip-missing]
+      make the film without a window, in the format its name ends in; --av1 makes an MP4 in AV1.
+      A project with media files missing is refused unless --skip-missing is given; those clips
+      are then left out.
+  bpss-video --render --raw WIDTHxHEIGHT FPS OUT.mp4|.webm|.mov|.mkv|.avi
       encode raw BGRA frames from standard input
   bpss-video --version"""
 
@@ -32,7 +33,15 @@ def _say(msg):
 
 def render(args):
     engine.init()
-    fmt = "webm" if any(a.lower().endswith(".webm") for a in args) else "mp4"
+    fmt = "mp4"
+    for a in args:
+        fmt = engine.format_of(a, fmt)
+    if "--av1" in args:
+        args.remove("--av1")
+        if fmt != "mp4" or "--raw" in args:
+            _say("--av1 makes an MP4 film: give the film a name ending in .mp4")
+            return 2
+        fmt = "mp4-av1"
     preset = None
     if "--preset" in args:
         i = args.index("--preset")
@@ -102,11 +111,18 @@ def render(args):
 
 def render_raw(w, h, fps, out, fmt="mp4"):
     """Frames on stdin (BGRA, w*h*4 bytes each) to a video file."""
+    h264 = "x264enc speed-preset=faster ! video/x-h264,profile=high ! h264parse"
     if fmt == "webm":
         venc = "vp9enc deadline=1 cpu-used=8 row-mt=true" if Gst.ElementFactory.find("vp9enc") else "vp8enc deadline=1"
         mux = "webmmux"
+    elif fmt == "avi":
+        venc, mux = "avenc_mpeg4 pass=quant quantizer=3.5", "avimux"
+    elif fmt == "mov":
+        venc, mux = h264, "qtmux"
+    elif fmt == "mkv":
+        venc, mux = h264, "matroskamux"
     else:
-        venc = "x264enc speed-preset=faster ! video/x-h264,profile=high ! h264parse"
+        venc = h264
         mux = "mp4mux faststart=true"
     loc = out.replace("\\", "\\\\").replace('"', '\\"')
     desc = ("fdsrc fd=0 blocksize=%d ! rawvideoparse width=%d height=%d format=bgra framerate=%d/1 "
